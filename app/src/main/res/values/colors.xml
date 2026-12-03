@@ -1,0 +1,8 @@
+<resources>
+    <color name="brand">#FF6A3D</color>
+    <color name="brand_dark">#D9481D</color>
+    <color name="ink">#1F1D2B</color>
+    <color name="paper">#FFFDF6</color>
+    <color name="surface">#F6F2EA</color>
+    <color name="selected">#FF6A3D</color>
+</resources>

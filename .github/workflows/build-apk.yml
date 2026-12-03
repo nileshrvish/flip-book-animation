@@ -1,0 +1,42 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: Cache voice model
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/src/main/assets/kokoro
+            app/src/main/jniLibs
+          key: models-kokoro-int8-multi-lang-v1_0-sherpa-2.0.3
+
+      - name: Download voice model and native libraries
+        run: ./scripts/fetch_models.sh
+
+      - name: Build
+        run: gradle assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flipbook-studio-apks
+          path: app/build/outputs/apk/release/*.apk
+          compression-level: 0
