@@ -27,8 +27,14 @@ class VideoExporter(private val project: Project) {
 
     private val outFps = 30
     private val audioRate = 44100
-    private val voiceDelaySec = 0.3
-    private val voiceTailSec = 0.6
+    companion object {
+        /** The voice starts this long after the video starts. */
+        const val VOICE_DELAY_SEC = 0.3
+        /** The video continues this long after the voice ends. */
+        const val VOICE_TAIL_SEC = 0.6
+    }
+    private val voiceDelaySec = VOICE_DELAY_SEC
+    private val voiceTailSec = VOICE_TAIL_SEC
     private val timeoutUs = 10_000L
 
     private class Sample(val data: ByteArray, val ptsUs: Long, val flags: Int)

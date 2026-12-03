@@ -72,6 +72,16 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Optional: point Robolectric at pre-downloaded Android jars (ROBOLECTRIC_JARS=/path).
+            System.getenv("ROBOLECTRIC_JARS")?.let { dir ->
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty("robolectric.dependency.dir", dir)
+            }
+        }
+    }
 }
 
 dependencies {
@@ -81,6 +91,8 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }
 
 // The Kokoro model and the sherpa-onnx native libraries are large, so they are not kept in git.

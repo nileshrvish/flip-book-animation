@@ -30,6 +30,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".AutoActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+
+        <activity
             android:name=".VoiceExportActivity"
             android:windowSoftInputMode="adjustResize"
             android:exported="false" />

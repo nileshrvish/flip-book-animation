@@ -296,12 +296,7 @@ class VoiceExportActivity : AppCompatActivity() {
         if (busy) return
         project.save()
         stopPlayback()
-        if (Build.VERSION.SDK_INT < 29 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
-            // Export continues without the gallery copy if this is refused.
-        }
+        Exports.askStoragePermissionIfNeeded(this)
         val langs = selectedLangs()
         for (lang in langs) if (project.voice(lang).script.isBlank()) {
             toast("Write the ${lang.label} voiceover text, or pick “No voice”"); return
@@ -335,24 +330,21 @@ class VoiceExportActivity : AppCompatActivity() {
         progress.setProgressCompat(0, false)
         val label = lang?.label ?: "silent"
         exportStatus.text = "Exporting $label video…"
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val safeName = project.name.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifEmpty { "flipbook" }
-        val fileName = "${safeName}_${lang?.code ?: "silent"}_$stamp.mp4"
-        val out = File(File(filesDir, "exports").apply { mkdirs() }, fileName)
+        val out = Exports.newFile(this, project.name, lang?.code ?: "silent")
         worker.execute {
             try {
                 val speech = lang?.let { Wav.read(project.voiceFile(it)) ?: error("Voice file is missing") }
                 ex.export(out, speech) { p ->
                     runOnUiThread { progress.setProgressCompat((p * 1000).toInt(), true) }
                 }
-                val galleryOk = runCatching { saveToGallery(out) }.getOrDefault(false)
+                val galleryOk = runCatching { Exports.saveToGallery(this, out) }.getOrDefault(false)
                 runOnUiThread {
                     exporter = null
                     setBusy(false)
                     exportBtn.text = "🎬 Export MP4 (1080×1920)"
                     progress.visibility = View.GONE
                     exportStatus.text = if (galleryOk) "Saved to your gallery: Movies/FlipbookStudio" else "Video is ready (share it below)."
-                    addResult(out, label)
+                    Exports.addResult(this, results, out, label, project.name)
                     then()
                 }
             } catch (e: Throwable) {
@@ -366,72 +358,6 @@ class VoiceExportActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun saveToGallery(file: File): Boolean {
-        if (Build.VERSION.SDK_INT >= 29) {
-            val values = ContentValues().apply {
-                put(MediaStore.Video.Media.DISPLAY_NAME, file.name)
-                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/FlipbookStudio")
-                put(MediaStore.Video.Media.IS_PENDING, 1)
-            }
-            val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-            contentResolver.openOutputStream(uri)!!.use { o -> file.inputStream().use { it.copyTo(o) } }
-            values.clear(); values.put(MediaStore.Video.Media.IS_PENDING, 0)
-            contentResolver.update(uri, values, null, null)
-            return true
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) return false
-        @Suppress("DEPRECATION")
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "FlipbookStudio").apply { mkdirs() }
-        val dest = File(dir, file.name)
-        file.copyTo(dest, overwrite = true)
-        MediaScannerConnection.scanFile(this, arrayOf(dest.absolutePath), arrayOf("video/mp4"), null)
-        return true
-    }
-
-    private fun addResult(file: File, label: String) {
-        val d = resources.displayMetrics.density
-        val title = TextView(this).apply {
-            text = "✅ ${label.replaceFirstChar { it.uppercase() }} video · %.1f MB".format(file.length() / 1e6)
-            textSize = 15f
-            setPadding(0, (12 * d).toInt(), 0, (4 * d).toInt())
-        }
-        results.addView(title)
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun button(text: String, onClick: () -> Unit) = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            this.text = text
-            textSize = 12f
-            setOnClickListener { onClick() }
-        }
-        row.addView(button("Instagram") { share(file, "com.instagram.android", "Instagram") },
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (4 * d).toInt() })
-        row.addView(button("YouTube") { share(file, "com.google.android.youtube", "YouTube") },
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (4 * d).toInt() })
-        row.addView(button("More…") { share(file, null, null) },
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        results.addView(row)
-    }
-
-    private fun share(file: File, pkg: String?, appName: String?) {
-        val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", file)
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "video/mp4"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TITLE, "${project.name} #Shorts")
-            putExtra(Intent.EXTRA_SUBJECT, "${project.name} #Shorts")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        if (pkg != null) {
-            try {
-                startActivity(Intent(send).setPackage(pkg))
-                return
-            } catch (_: ActivityNotFoundException) {
-                toast("$appName app is not installed – choose another app")
-            }
-        }
-        startActivity(Intent.createChooser(send, "Share video"))
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()

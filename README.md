@@ -3,7 +3,24 @@
 An Android app for making flipbook-style animation videos for **Instagram Reels** and **YouTube Shorts**,
 with an **offline AI voiceover in English or Hindi**.
 
-## What it does
+## ✨ Auto video from script (fully automatic)
+
+Tap **Auto video from script**, write a script in English, Hindi or both, and tap **Create video**.
+The app then does everything on the phone, offline:
+
+1. Splits the script into sentences. Each sentence becomes one flipbook "page turn".
+2. Makes the voiceover sentence by sentence, so it knows exactly when each sentence and word is spoken.
+3. Picks a hand-drawn doodle for every sentence from its words, in English and Hindi
+   (*money/पैसा* → ₹ coins, *book/कहानी* → open book, *tea/चाय* → cup, 36 doodles in total).
+   Real objects win over hint words such as *today/आज* or *watch/देख*.
+4. Draws each page: notebook paper, the doodle sketching itself and then moving (bounce, sway, pulse…),
+   the sentence as a caption with the **current word highlighted in sync with the voice**, and a page-flip
+   between sentences. Lines wobble slightly from page to page like a real flipbook.
+5. Exports the MP4 (and saves it to the gallery). With **Both**, you get one English and one Hindi video.
+
+The pages are saved as a normal project, so you can still open them in the editor and change anything.
+
+## Manual mode
 
 1. **Draw pages** on a 9:16 canvas (1080×1920) with pen, eraser, colours, brush size and undo.
    *Onion skin* shows the previous page faintly so each drawing lines up with the last.
@@ -43,6 +60,11 @@ APKs are written to `app/build/outputs/apk/release/`:
 - `app-armeabi-v7a-release.apk`: older 32-bit phones
 
 Each APK is about 165 MB because the voice model is inside it.
+
+### Tests
+
+`gradle testReleaseUnitTest` runs Robolectric tests that check sentence splitting and doodle choice,
+and render sample pages to `app/build/auto-preview/`.
 
 The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds both APKs on every push.
 Download them from the run's **Artifacts**.

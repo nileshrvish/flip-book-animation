@@ -148,6 +148,14 @@ class Project(val dir: File) {
 
         fun open(ctx: Context, name: String) = Project(File(root(ctx), name)).load()
 
+        /** Like [create], but adds " 2", " 3"… when the name is already used. */
+        fun createUnique(ctx: Context, rawName: String): Project {
+            val base = rawName.trim().ifEmpty { "Auto video" }
+            create(ctx, base)?.let { return it }
+            for (n in 2..999) create(ctx, "$base $n")?.let { return it }
+            error("Could not create a project")
+        }
+
         /** Makes a new project with one blank frame. Returns null if the name is taken or invalid. */
         fun create(ctx: Context, rawName: String): Project? {
             val name = rawName.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").take(60)

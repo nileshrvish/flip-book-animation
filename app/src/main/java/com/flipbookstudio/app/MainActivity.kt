@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity() {
         list.layoutManager = GridLayoutManager(this, 2)
         list.adapter = adapter
         findViewById<View>(R.id.newProject).setOnClickListener { askNewProject() }
+        findViewById<View>(R.id.autoVideo).setOnClickListener { startActivity(Intent(this, AutoActivity::class.java)) }
     }
 
     override fun onResume() {

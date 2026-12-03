@@ -9,7 +9,7 @@
         android:layout_height="match_parent"
         android:clipToPadding="false"
         android:padding="8dp"
-        android:paddingBottom="96dp" />
+        android:paddingBottom="170dp" />
 
     <TextView
         android:id="@+id/empty"
@@ -18,14 +18,28 @@
         android:layout_gravity="center"
         android:gravity="center"
         android:padding="32dp"
-        android:text="No flipbooks yet.\n\nTap “New flipbook” to draw your first animation, add an English or Hindi voiceover, and export a Reel / Short."
+        android:text="No flipbooks yet.\n\nTap “Auto video from script”: write a script and the app makes the voiceover, draws the flipbook and exports the Reel / Short.\n\nOr tap “Draw it myself” to draw every page by hand."
         android:textSize="16sp" />
 
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-        android:id="@+id/newProject"
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="20dp"
-        android:text="New flipbook" />
+        android:gravity="end"
+        android:orientation="vertical">
+
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            android:id="@+id/autoVideo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:text="✨ Auto video from script" />
+
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            android:id="@+id/newProject"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="✏️ Draw it myself" />
+    </LinearLayout>
 </FrameLayout>
