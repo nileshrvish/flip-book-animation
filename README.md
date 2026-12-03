@@ -20,6 +20,9 @@ The app then does everything on the phone, offline:
 
 The pages are saved as a normal project, so you can still open them in the editor and change anything.
 
+Sample auto-made pages (English + Hindi): [preview/auto-pages.png](preview/auto-pages.png).
+All doodles: [preview/doodles.png](preview/doodles.png).
+
 ## Manual mode
 
 1. **Draw pages** on a 9:16 canvas (1080×1920) with pen, eraser, colours, brush size and undo.
