@@ -69,16 +69,24 @@ object TtsEngine {
         val engine = engine(ctx)
         val sentences = phonemize(clean, lang)
         require(sentences.isNotEmpty()) { "Nothing to speak in this text" }
-        val cfg = GenerationConfig(sid = voiceId, speed = speed)
-        cfg.phonemeCodepoints = sentences
-        var done = 0
+        // One call per sentence, without a native progress callback: the sherpa-onnx 2.0.3
+        // library cannot call Kotlin 2 lambdas and would crash the app.
+        val chunks = ArrayList<FloatArray>(sentences.size)
+        var rate = 24000
         onProgress(0f)
-        val audio = engine.generateWithConfigAndCallback("", cfg) {
-            done++
-            onProgress((done.toFloat() / sentences.size).coerceAtMost(1f))
-            1 // keep going
+        for ((i, sentence) in sentences.withIndex()) {
+            val cfg = GenerationConfig(sid = voiceId, speed = speed)
+            cfg.phonemeCodepoints = arrayOf(sentence)
+            val audio = engine.generateWithConfig("", cfg)
+            rate = audio.sampleRate
+            chunks += audio.samples
+            onProgress((i + 1f) / sentences.size)
         }
-        check(audio.samples.isNotEmpty()) { "The voice engine returned no audio" }
-        return Speech(audio.samples, audio.sampleRate)
+        val total = chunks.sumOf { it.size }
+        check(total > 0) { "The voice engine returned no audio" }
+        val samples = FloatArray(total)
+        var pos = 0
+        for (c in chunks) { c.copyInto(samples, pos); pos += c.size }
+        return Speech(samples, rate)
     }
 }

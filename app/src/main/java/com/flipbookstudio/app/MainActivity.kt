@@ -40,6 +40,7 @@ class MainActivity : AppCompatActivity() {
         }
         list.adapter = adapter
         findViewById<View>(R.id.newProject).setOnClickListener { askNewProject() }
+        CrashReport.takePending(this)?.let { showCrash(it) }
         findViewById<View>(R.id.autoVideo).setOnClickListener { startActivity(Intent(this, AutoActivity::class.java)) }
     }
 
@@ -97,6 +98,19 @@ class MainActivity : AppCompatActivity() {
                 onResume()
             }
             .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showCrash(details: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("The app stopped last time")
+            .setMessage("Sorry about that. Tap “Copy details” and send them so it can be fixed.\n\n" + details.take(1500))
+            .setPositiveButton("Copy details") { _, _ ->
+                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Flipbook Studio crash", details))
+                Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Close", null)
             .show()
     }
 
