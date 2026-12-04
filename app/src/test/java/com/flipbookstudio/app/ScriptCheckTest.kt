@@ -38,6 +38,10 @@ Like and subscribe for more magical stories!"""
             val d = Doodles.pickFor(s)
             s.indices.forEach { println("PICK ${it + 1}. ${d[it].name.padEnd(9)} | ${s[it]}") }
             println("PICK ---- ${s.size} pages, ${script.length} chars")
+            val scenes = AutoDirector.buildScenes(s, s.indices.map { it * 3.0 }, s.map { 2.5 })
+            com.flipbookstudio.app.anime.StoryPlanner.plan(scenes, script).forEachIndexed { i, b ->
+                println("PLAN ${i + 1}. ${b.setting} ${b.time} ${b.weather} ${b.emotion} ${b.action} ${b.shot} ${b.extra} ${b.prop?.name}")
+            }
         }
     }
 }

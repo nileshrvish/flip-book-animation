@@ -18,7 +18,33 @@ The app then does everything on the phone, offline:
    between sentences. Lines wobble slightly from page to page like a real flipbook.
 5. Exports the MP4 (and saves it to the gallery). With **Both**, you get one English and one Hindi video.
 
-The pages are saved as a normal project, so you can still open them in the editor and change anything.
+Pages are drawn straight into the video encoder, so nothing half-made is left behind.
+
+### 🎌 Anime cartoon story style (default)
+
+Choose **Anime cartoon story** under *Video style*. Instead of doodles, the app animates the story like a
+cartoon, still fully offline:
+
+- **One main character for the whole story**: a chibi anime boy or girl (big eyes with highlights, hair,
+  outfit). The look comes from the video name, so the English and Hindi videos of a story share the same
+  character. *Main character* can be set to *From the story* (he/she, था/थी…), *Girl* or *Boy*.
+- **Acting**: expressions (happy, sad with tears, scared, surprised, angry, sleepy, thinking, in love),
+  blinking, **lip-sync from the loudness of the voice**, and poses (walk, run, wave, phone at the ear,
+  point, jump, sit, sleep, think, look around, fly).
+- **Places**: meadow, railway station, city street, bedroom, forest, sea and beach, mountains, sky,
+  classroom; in **day, evening or night** (a time like *12:09 AM* counts too), with **rain or fog**.
+  Places, time and weather carry over until the story changes them.
+- **Side characters**: a friend, a ghost (*shadow, someone, भूत…*) or a bird.
+- **Directing**: wide, medium and close-up shots, slow push-ins and pans, a camera shake and white flash
+  on *suddenly / अचानक*, manga focus lines, speed lines, sparkles, hearts, gloom, anger marks,
+  falling petals, fireflies, twinkling stars, diagonal wipes when the place changes and quick cross-fades
+  otherwise.
+- The object a sentence talks about (phone, star, gift, trophy, ₹…) pops up in a bubble, and the
+  sentence is shown as anime subtitles with the spoken word highlighted.
+
+Sample frames: [preview/anime-station.png](preview/anime-station.png),
+[preview/anime-golu.png](preview/anime-golu.png), characters [preview/anime-characters.png](preview/anime-characters.png),
+places [preview/anime-places.png](preview/anime-places.png).
 
 Sample auto-made pages (English + Hindi): [preview/auto-pages.png](preview/auto-pages.png).
 All doodles: [preview/doodles.png](preview/doodles.png).
@@ -67,7 +93,7 @@ Each APK is about 165 MB because the voice model is inside it.
 ### Tests
 
 `gradle testReleaseUnitTest` runs Robolectric tests that check sentence splitting and doodle choice,
-and render sample pages to `app/build/auto-preview/`.
+and render sample pages to `app/build/auto-preview/` and anime frames to `app/build/anime-preview/`.
 
 The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds both APKs on every push.
 Download them from the run's **Artifacts**.

@@ -454,6 +454,21 @@ object Doodles {
         return found.sortedWith(compareBy({ it.second }, { it.third })).map { it.first }
     }
 
+    /** Doodles named by a real object in [text] (not hint words, not generic doodles), first mention first. */
+    fun strong(text: String): List<Doodle> {
+        val toks = tokens(text)
+        val found = mutableListOf<Pair<Doodle, Int>>()
+        for (d in all) {
+            if (d.generic) continue
+            val pos = toks.indexOfFirst { t ->
+                val kw = (d.english + d.hindi).firstOrNull { matches(t, it) }
+                kw != null && normalize(kw) !in weak
+            }
+            if (pos >= 0) found += d to pos
+        }
+        return found.sortedBy { it.second }.map { it.first }
+    }
+
     /** Picks one doodle per sentence, avoiding the same doodle twice in a row. */
     fun pickFor(sentences: List<String>): List<Doodle> {
         val out = mutableListOf<Doodle>()

@@ -43,6 +43,8 @@ class AutoActivity : AppCompatActivity() {
     private lateinit var en: ScriptBox
     private lateinit var hi: ScriptBox
     private lateinit var speed: SeekBar
+    private lateinit var style: RadioGroup
+    private lateinit var hero: RadioGroup
     private lateinit var create: MaterialButton
     private lateinit var progress: LinearProgressIndicator
     private lateinit var status: TextView
@@ -67,6 +69,8 @@ class AutoActivity : AppCompatActivity() {
         en = ScriptBox(findViewById(R.id.english), Lang.ENGLISH, this)
         hi = ScriptBox(findViewById(R.id.hindi), Lang.HINDI, this)
         speed = findViewById(R.id.speed)
+        style = findViewById(R.id.style)
+        hero = findViewById(R.id.hero)
         create = findViewById(R.id.create)
         progress = findViewById(R.id.progress)
         status = findViewById(R.id.status)
@@ -79,7 +83,10 @@ class AutoActivity : AppCompatActivity() {
         en.voice.setSelection(prefs.getInt("enVoice", 0).coerceIn(0, en.voices.size - 1))
         hi.voice.setSelection(prefs.getInt("hiVoice", 0).coerceIn(0, hi.voices.size - 1))
         language.check(when (prefs.getString("lang", "en")) { "hi" -> R.id.langHindi; "both" -> R.id.langBoth; else -> R.id.langEnglish })
-        findViewById<RadioGroup>(R.id.style).check(if (prefs.getInt("fps", 12) == 8) R.id.styleClassic else R.id.styleSmooth)
+        val savedStyle = prefs.getString("style", null) ?: if (prefs.getInt("fps", 12) == 8) "classic" else "anime"
+        style.check(when (savedStyle) { "classic" -> R.id.styleClassic; "smooth" -> R.id.styleSmooth; else -> R.id.styleAnime })
+        hero.check(when (prefs.getString("hero", "auto")) { "girl" -> R.id.heroGirl; "boy" -> R.id.heroBoy; else -> R.id.heroAuto })
+        style.setOnCheckedChangeListener { _, _ -> showSections() }
         speed.progress = prefs.getInt("speed", 50)
 
         val speedLabel = findViewById<TextView>(R.id.speedLabel)
@@ -118,7 +125,8 @@ class AutoActivity : AppCompatActivity() {
             .putInt("enVoice", en.voice.selectedItemPosition)
             .putInt("hiVoice", hi.voice.selectedItemPosition)
             .putString("lang", when (language.checkedRadioButtonId) { R.id.langHindi -> "hi"; R.id.langBoth -> "both"; else -> "en" })
-            .putInt("fps", fps())
+            .putString("style", when (style.checkedRadioButtonId) { R.id.styleClassic -> "classic"; R.id.styleSmooth -> "smooth"; else -> "anime" })
+            .putString("hero", when (hero.checkedRadioButtonId) { R.id.heroGirl -> "girl"; R.id.heroBoy -> "boy"; else -> "auto" })
             .putInt("speed", speed.progress)
             .apply()
         super.onPause()
@@ -136,7 +144,9 @@ class AutoActivity : AppCompatActivity() {
         else -> listOf(Lang.ENGLISH)
     }
 
-    private fun fps() = if (findViewById<RadioGroup>(R.id.style).checkedRadioButtonId == R.id.styleClassic) 8 else 12
+    private fun anime() = style.checkedRadioButtonId == R.id.styleAnime
+
+    private fun fps() = when (style.checkedRadioButtonId) { R.id.styleClassic -> 8; R.id.styleSmooth -> 12; else -> 24 }
 
     private fun box(lang: Lang) = if (lang == Lang.ENGLISH) en else hi
 
@@ -144,6 +154,7 @@ class AutoActivity : AppCompatActivity() {
         val l = langs()
         en.root.visibility = if (Lang.ENGLISH in l) View.VISIBLE else View.GONE
         hi.root.visibility = if (Lang.HINDI in l) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.heroRow).visibility = if (anime()) View.VISIBLE else View.GONE
     }
 
     private fun cancel() {
@@ -165,6 +176,13 @@ class AutoActivity : AppCompatActivity() {
         val jobs = langs.map { l -> Triple(l, box(l).script.text.toString(), box(l).voiceId) }
         val sp = 0.5f + speed.progress / 100f
         val fps = fps()
+        val anime = anime()
+        val seed = baseName.lowercase().hashCode()
+        val female = when (hero.checkedRadioButtonId) {
+            R.id.heroGirl -> true
+            R.id.heroBoy -> false
+            else -> com.flipbookstudio.app.anime.StoryPlanner.heroIsFemale(jobs.joinToString("\n") { it.second })
+        }
         running = true; cancelled = false
         backWhileRunning.isEnabled = true
         create.text = "Stop"
@@ -196,19 +214,30 @@ class AutoActivity : AppCompatActivity() {
                     if (cancelled) throw AutoDirector.Cancelled()
 
                     // 2. pages are drawn on demand and go straight into the video encoder
-                    val pages = AutoPages(lang, scenes, speech.durationSec, fps)
+                    val pageCount: Int
+                    val renderPage: (Int) -> android.graphics.Bitmap
+                    val releasePages: () -> Unit
+                    if (anime) {
+                        val beats = com.flipbookstudio.app.anime.StoryPlanner.plan(scenes, script)
+                        val ap = com.flipbookstudio.app.anime.AnimePages(lang, beats, speech, fps, seed, female)
+                        pageCount = ap.count; renderPage = ap::render; releasePages = ap::release
+                    } else {
+                        val fp = AutoPages(lang, scenes, speech.durationSec, fps)
+                        pageCount = fp.count; renderPage = fp::render; releasePages = fp::release
+                    }
                     val out = Exports.newFile(this, title, lang.code)
                     inProgress = out
                     Exports.saveTitle(out, title)
                     val coverAt = ((VideoExporter.VOICE_DELAY_SEC + minOf(2.0, scenes[0].voiceDuration)) * fps)
-                        .toInt().coerceIn(0, pages.count - 1)
-                    val ex = VideoExporter(pages.count, fps, 1, false) { i ->
-                        pages.render(i).also { if (i == coverAt) Exports.saveCover(out, it) }
+                        .toInt().coerceIn(0, pageCount - 1)
+                    val ex = VideoExporter(pageCount, fps, 1, false) { i ->
+                        renderPage(i).also { if (i == coverAt) Exports.saveCover(out, it) }
                     }.also { exporter = it }
                     try {
-                        ex.export(out, speech) { p -> report("Drawing pages and making the video ${(p * 100).toInt()}%", 0.25f + 0.75f * p) }
+                        val what = if (anime) "Animating the story" else "Drawing pages"
+                        ex.export(out, speech) { p -> report("$what and making the video ${(p * 100).toInt()}%", 0.25f + 0.75f * p) }
                     } finally {
-                        pages.release()
+                        releasePages()
                     }
                     exporter = null
                     Exports.checkVideo(out, VideoExporter.VOICE_DELAY_SEC + minOf(speech.durationSec, 3.0))?.let { problem ->

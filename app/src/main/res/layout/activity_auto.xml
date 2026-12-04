@@ -13,7 +13,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Write your script. The app makes the voiceover, draws a flipbook page for every sentence with a matching doodle, highlights each word as it is spoken, and exports the Reel / Short."
+            android:text="Write your script. The app makes the voiceover, animates every sentence (an anime cartoon story or flipbook doodles), shows each word as it is spoken, and exports the Reel / Short."
             android:textSize="14sp" />
 
         <com.google.android.material.textfield.TextInputLayout
@@ -100,7 +100,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Flipbook style" />
+                    android:text="Video style"
+                    android:textStyle="bold" />
 
                 <RadioGroup
                     android:id="@+id/style"
@@ -108,17 +109,70 @@
                     android:layout_height="wrap_content">
 
                     <RadioButton
+                        android:id="@+id/styleAnime"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="🎌 Anime cartoon story – a character, places, weather and camera moves" />
+
+                    <RadioButton
                         android:id="@+id/styleSmooth"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Smooth – 12 pages per second" />
+                        android:text="📒 Flipbook doodles – 12 pages per second" />
 
                     <RadioButton
                         android:id="@+id/styleClassic"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Classic hand-flipped – 8 pages per second (faster to make)" />
+                        android:text="📒 Classic hand-flipped doodles – 8 pages per second" />
                 </RadioGroup>
+
+                <LinearLayout
+                    android:id="@+id/heroRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Main character"
+                        android:textStyle="bold" />
+
+                    <RadioGroup
+                        android:id="@+id/hero"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/heroAuto"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="From the story" />
+
+                        <RadioButton
+                            android:id="@+id/heroGirl"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="Girl" />
+
+                        <RadioButton
+                            android:id="@+id/heroBoy"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="Boy" />
+                    </RadioGroup>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="The same character is used for the English and Hindi video of a story. Change the video name to get a different look."
+                        android:textSize="12sp" />
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/create"
