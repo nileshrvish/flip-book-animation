@@ -331,6 +331,7 @@ class VoiceExportActivity : AppCompatActivity() {
         val label = lang?.label ?: "silent"
         exportStatus.text = "Exporting $label video…"
         val out = Exports.newFile(this, project.name, lang?.code ?: "silent")
+        Exports.saveTitle(out, project.name)
         worker.execute {
             try {
                 val speech = lang?.let { Wav.read(project.voiceFile(it)) ?: error("Voice file is missing") }
@@ -350,7 +351,7 @@ class VoiceExportActivity : AppCompatActivity() {
                     then()
                 }
             } catch (e: Throwable) {
-                out.delete()
+                Exports.delete(out)
                 runOnUiThread {
                     exporter = null
                     setBusy(false)

@@ -20,13 +20,24 @@ class MainActivity : AppCompatActivity() {
     private lateinit var empty: TextView
     private val io = Executors.newSingleThreadExecutor()
     private var projects = listOf<Project>()
+    private var items = listOf<Item>()
+
+    private sealed class Item {
+        class Header(val text: String) : Item()
+        class Video(val file: java.io.File) : Item()
+        class Drawing(val project: Project) : Item()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         list = findViewById(R.id.projects)
         empty = findViewById(R.id.empty)
-        list.layoutManager = GridLayoutManager(this, 2)
+        list.layoutManager = GridLayoutManager(this, 2).apply {
+            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int) = if (items.getOrNull(position) is Item.Header) 2 else 1
+            }
+        }
         list.adapter = adapter
         findViewById<View>(R.id.newProject).setOnClickListener { askNewProject() }
         findViewById<View>(R.id.autoVideo).setOnClickListener { startActivity(Intent(this, AutoActivity::class.java)) }
@@ -35,7 +46,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         projects = Project.list(this)
-        empty.visibility = if (projects.isEmpty()) View.VISIBLE else View.GONE
+        val videos = Exports.listVideos(this)
+        items = buildList {
+            if (videos.isNotEmpty()) { add(Item.Header("🎬 Your videos")); videos.forEach { add(Item.Video(it)) } }
+            if (projects.isNotEmpty()) { add(Item.Header("✏️ My drawings")); projects.forEach { add(Item.Drawing(it)) } }
+        }
+        empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         adapter.notifyDataSetChanged()
     }
 
@@ -84,29 +100,90 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun videoMenu(file: java.io.File) {
+        val title = Exports.title(file)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setItems(arrayOf("▶ Play", "Share to Instagram", "Share to YouTube", "Share…", "🗑 Delete")) { _, which ->
+                when (which) {
+                    0 -> Exports.play(this, file)
+                    1 -> Exports.share(this, file, "com.instagram.android", "Instagram", title)
+                    2 -> Exports.share(this, file, "com.google.android.youtube", "YouTube", title)
+                    3 -> Exports.share(this, file, null, null, title)
+                    4 -> MaterialAlertDialogBuilder(this)
+                        .setTitle("Delete “$title”?")
+                        .setMessage("The copy in your gallery (Movies/FlipbookStudio) is kept.")
+                        .setPositiveButton("Delete") { _, _ -> Exports.delete(file); onResume() }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+            }
+            .show()
+    }
+
     private class Holder(v: View) : RecyclerView.ViewHolder(v) {
-        val thumb: ImageView = v.findViewById(R.id.thumb)
-        val name: TextView = v.findViewById(R.id.name)
-        val info: TextView = v.findViewById(R.id.info)
+        val thumb: ImageView? = v.findViewById(R.id.thumb)
+        val name: TextView? = v.findViewById(R.id.name)
+        val info: TextView? = v.findViewById(R.id.info)
     }
 
     private val adapter = object : RecyclerView.Adapter<Holder>() {
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-            Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_project, parent, false))
+        override fun getItemViewType(position: Int) = if (items[position] is Item.Header) 1 else 0
 
-        override fun getItemCount() = projects.size
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            if (viewType == 1) {
+                val d = parent.resources.displayMetrics.density
+                return Holder(TextView(parent.context).apply {
+                    textSize = 18f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                    setPadding((8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt(), (4 * d).toInt())
+                })
+            }
+            return Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_project, parent, false))
+        }
+
+        override fun getItemCount() = items.size
 
         override fun onBindViewHolder(h: Holder, position: Int) {
-            val p = projects[position]
-            h.name.text = p.name
+            when (val item = items[position]) {
+                is Item.Header -> (h.itemView as TextView).text = item.text
+                is Item.Video -> bindVideo(h, item.file)
+                is Item.Drawing -> bindDrawing(h, item.project)
+            }
+        }
+
+        private fun bindVideo(h: Holder, file: java.io.File) {
+            val thumb = h.thumb!!
+            h.name!!.text = "▶ " + Exports.title(file)
+            val lang = Exports.language(file)
+            h.info!!.text = listOf(lang, "%.1f MB".format(file.length() / 1e6)).filter { it.isNotEmpty() }.joinToString(" · ")
+            thumb.setImageBitmap(null)
+            thumb.tag = file.path
+            io.execute {
+                val bmp = Exports.cover(file)
+                val secs = Exports.durationSec(file)
+                runOnUiThread {
+                    if (thumb.tag != file.path) return@runOnUiThread
+                    thumb.setImageBitmap(bmp)
+                    if (secs > 0) h.info.text = listOf(lang, "%.0fs".format(secs), "%.1f MB".format(file.length() / 1e6))
+                        .filter { it.isNotEmpty() }.joinToString(" · ")
+                }
+            }
+            h.itemView.setOnClickListener { Exports.play(this@MainActivity, file) }
+            h.itemView.setOnLongClickListener { videoMenu(file); true }
+        }
+
+        private fun bindDrawing(h: Holder, p: Project) {
+            val thumb = h.thumb!!
+            h.name!!.text = p.name
             val secs = p.frames.size.toFloat() / p.fps
-            h.info.text = "${p.frames.size} pages · ${p.fps} fps · %.1fs".format(secs)
-            h.thumb.setImageBitmap(null)
-            h.thumb.tag = p.name
+            h.info!!.text = "${p.frames.size} pages · ${p.fps} fps · %.1fs".format(secs)
+            thumb.setImageBitmap(null)
+            thumb.tag = p.name
             val first = p.frames.firstOrNull()
             if (first != null) io.execute {
                 val bmp = p.readFrameSampled(first, 4)
-                runOnUiThread { if (h.thumb.tag == p.name) h.thumb.setImageBitmap(bmp) }
+                runOnUiThread { if (thumb.tag == p.name) thumb.setImageBitmap(bmp) }
             }
             h.itemView.setOnClickListener { openProject(p) }
             h.itemView.setOnLongClickListener { confirmDelete(p); true }

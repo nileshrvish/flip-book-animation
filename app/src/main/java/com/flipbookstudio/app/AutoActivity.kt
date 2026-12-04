@@ -1,7 +1,6 @@
 package com.flipbookstudio.app
 
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -175,9 +174,9 @@ class AutoActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         worker.execute {
-            val made = mutableListOf<Triple<Project, java.io.File, Lang>>()
+            val made = mutableListOf<Triple<String, java.io.File, Lang>>()
             var error: Throwable? = null
-            var inProgress: Project? = null
+            var inProgress: java.io.File? = null
             val warnings = mutableListOf<String>()
             try {
                 for ((k, job) in jobs.withIndex()) {
@@ -188,30 +187,41 @@ class AutoActivity : AppCompatActivity() {
                         status.text = if (jobs.size > 1) "${lang.label} (${k + 1}/${jobs.size}) · $msg" else msg
                         progress.setProgressCompat(((k + p) * share * 1000).toInt(), true)
                     }
-                    val projectName = if (jobs.size > 1) "$baseName (${if (lang == Lang.ENGLISH) "English" else "Hindi"})" else baseName
-                    val project = Project.createUnique(this, projectName)
-                    inProgress = project
-                    val d = AutoDirector(this).also { director = it }
-                    val speech = d.make(project, lang, script, voiceId, sp, fps) { m, p -> report(m, p) }
-                    director = null
+                    val title = if (jobs.size > 1) "$baseName (${if (lang == Lang.ENGLISH) "English" else "Hindi"})" else baseName
 
-                    val ex = VideoExporter(project).also { exporter = it }
+                    // 1. voice, sentence by sentence, and the timed scenes
+                    val d = AutoDirector(this).also { director = it }
+                    val (speech, scenes) = d.makeVoice(lang, script, voiceId, sp) { m, p -> report(m, 0.25f * p) }
+                    director = null
                     if (cancelled) throw AutoDirector.Cancelled()
-                    val out = Exports.newFile(this, project.name, lang.code)
-                    ex.export(out, speech) { p -> report("Exporting video ${(p * 100).toInt()}%", 0.7f + 0.3f * p) }
+
+                    // 2. pages are drawn on demand and go straight into the video encoder
+                    val pages = AutoPages(lang, scenes, speech.durationSec, fps)
+                    val out = Exports.newFile(this, title, lang.code)
+                    inProgress = out
+                    Exports.saveTitle(out, title)
+                    val coverAt = ((VideoExporter.VOICE_DELAY_SEC + minOf(2.0, scenes[0].voiceDuration)) * fps)
+                        .toInt().coerceIn(0, pages.count - 1)
+                    val ex = VideoExporter(pages.count, fps, 1, false) { i ->
+                        pages.render(i).also { if (i == coverAt) Exports.saveCover(out, it) }
+                    }.also { exporter = it }
+                    try {
+                        ex.export(out, speech) { p -> report("Drawing pages and making the video ${(p * 100).toInt()}%", 0.25f + 0.75f * p) }
+                    } finally {
+                        pages.release()
+                    }
                     exporter = null
-                    // look at a frame inside the second sentence (after doodle and caption have appeared)
                     Exports.checkVideo(out, VideoExporter.VOICE_DELAY_SEC + minOf(speech.durationSec, 3.0))?.let { problem ->
                         warnings += "${lang.label}: $problem. Please report this with the phone model and encoder “${ex.encoderName}”."
                     }
                     runCatching { Exports.saveToGallery(this, out) }
-                    made += Triple(project, out, lang)
+                    made += Triple(title, out, lang)
                     inProgress = null
                 }
             } catch (e: Throwable) {
                 error = e
-                // do not leave a half-made project with a blank page behind
-                inProgress?.dir?.deleteRecursively()
+                // do not leave a half-made video behind
+                inProgress?.let { Exports.delete(it) }
             }
             runOnUiThread {
                 running = false
@@ -223,16 +233,13 @@ class AutoActivity : AppCompatActivity() {
                 status.text = when {
                     error is AutoDirector.Cancelled || error is VideoExporter.Cancelled -> "Stopped."
                     error != null -> "Something went wrong: ${error.message}"
-                    else -> "Done! Saved to your gallery: Movies/FlipbookStudio"
+                    else -> "Done! It is on the home screen and in your gallery (Movies/FlipbookStudio)."
                 } + warnings.joinToString("") { "\n⚠ $it" }
-                for ((project, file, lang) in made) {
-                    Exports.addResult(this, results, file, lang.label, project.name)
+                for ((title, file, lang) in made) {
+                    Exports.addResult(this, results, file, lang.label, title)
                     results.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
-                        text = "✏️ Edit the pages of “${project.name}”"
-                        setOnClickListener {
-                            startActivity(Intent(this@AutoActivity, EditorActivity::class.java)
-                                .putExtra(EditorActivity.EXTRA_PROJECT, project.name))
-                        }
+                        text = "▶ Play “$title”"
+                        setOnClickListener { Exports.play(this@AutoActivity, file) }
                     })
                 }
             }

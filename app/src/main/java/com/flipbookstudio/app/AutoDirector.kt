@@ -7,9 +7,8 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /**
- * Turns a script into a finished flipbook: voice for every sentence, a matching hand-drawn
- * doodle per sentence, word-by-word captions in sync with the voice, and page flips between
- * sentences. The pages are saved into [Project] so they can still be edited by hand.
+ * Turns a script into a flipbook: voice for every sentence, a matching hand-drawn doodle per
+ * sentence, word-by-word captions in sync with the voice, and page flips between sentences.
  */
 class AutoDirector(private val ctx: Context) {
 
@@ -22,8 +21,6 @@ class AutoDirector(private val ctx: Context) {
         private const val GAP_SEC = 0.35
         /** The page turns this long before its sentence is spoken. */
         private const val PAGE_LEAD_SEC = 0.25
-        /** The pen redraws (wobbles) every N pages. */
-        private const val BOIL_EVERY = 2
 
         /** Splits a script into short sentences, one page each. Blank lines also start a new page. */
         fun splitScript(script: String): List<String> {
@@ -71,26 +68,15 @@ class AutoDirector(private val ctx: Context) {
             isCancelled: () -> Boolean = { false },
             onPage: (index: Int, total: Int, page: Bitmap) -> Unit,
         ) {
-            val total = max(1, ceil((VideoExporter.VOICE_DELAY_SEC + voiceSec + VideoExporter.VOICE_TAIL_SEC) * fps).toInt())
-            val renderer = FlipRenderer(lang)
-            val page = Bitmap.createBitmap(FRAME_W, FRAME_H, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(page)
-            var previous: Bitmap? = null
-            var current = -1
-            for (f in 0 until total) {
-                if (isCancelled()) throw Cancelled()
-                val t = f.toDouble() / fps - VideoExporter.VOICE_DELAY_SEC
-                val idx = scenes.indexOfLast { it.pageStart <= t }.coerceAtLeast(0)
-                if (idx != current) {
-                    // keep the last page of the previous sentence for the page-turn
-                    if (current >= 0) { previous?.recycle(); previous = page.copy(Bitmap.Config.ARGB_8888, false) }
-                    current = idx
+            val pages = AutoPages(lang, scenes, voiceSec, fps)
+            try {
+                for (f in 0 until pages.count) {
+                    if (isCancelled()) throw Cancelled()
+                    onPage(f, pages.count, pages.render(f))
                 }
-                renderer.render(canvas, scenes[idx], t, f / BOIL_EVERY, previous)
-                onPage(f, total, page)
+            } finally {
+                pages.release()
             }
-            previous?.recycle()
-            page.recycle()
         }
 
         /** Drops near-silent samples at both ends, keeping a short margin. */
@@ -105,17 +91,15 @@ class AutoDirector(private val ctx: Context) {
     }
 
     /**
-     * Fills [project] with pages for [script] and saves the matching voice.
-     * [onStage] gets a message and a 0..1 progress value. Returns the voice.
+     * Makes the voice for [script] one sentence at a time and the timed scenes that go with it.
+     * [onStage] gets a message and a 0..1 progress value.
      */
-    fun make(
-        project: Project, lang: Lang, script: String, voiceId: Int, speed: Float, fps: Int,
+    fun makeVoice(
+        lang: Lang, script: String, voiceId: Int, speed: Float,
         onStage: (String, Float) -> Unit,
-    ): Speech {
+    ): Pair<Speech, List<Scene>> {
         val sentences = splitScript(script)
         require(sentences.isNotEmpty()) { "The ${lang.label} script is empty" }
-
-        // 1. voice, one sentence at a time so we know exactly when each one is spoken
         val pieces = mutableListOf<FloatArray>()
         val starts = mutableListOf<Double>()
         val durations = mutableListOf<Double>()
@@ -123,7 +107,7 @@ class AutoDirector(private val ctx: Context) {
         var pos = 0
         for ((i, s) in sentences.withIndex()) {
             if (cancelled) throw Cancelled()
-            onStage("Making ${lang.label} voice: sentence ${i + 1} of ${sentences.size}", 0.35f * i / sentences.size)
+            onStage("Making ${lang.label} voice: sentence ${i + 1} of ${sentences.size}", i.toFloat() / sentences.size)
             val sp = TtsEngine.speak(ctx, s, lang, voiceId, speed)
             rate = sp.sampleRate
             val trimmed = trimSilence(sp.samples, rate)
@@ -136,27 +120,41 @@ class AutoDirector(private val ctx: Context) {
         val all = FloatArray(pos)
         var o = 0
         for (p in pieces) { p.copyInto(all, o); o += p.size }
-        val speech = Speech(all, rate)
-        Wav.write(project.voiceFile(lang), speech)
-        project.voice(lang).apply {
-            this.script = script; this.voiceId = voiceId; this.speed = speed
-            generatedKey = key()
-        }
+        onStage("Voice ready", 1f)
+        return Speech(all, rate) to buildScenes(sentences, starts, durations)
+    }
+}
 
-        // 2. pages
-        val scenes = buildScenes(sentences, starts, durations)
-        for (id in project.frames) project.frameFile(id).delete()
-        project.frames.clear()
-        renderPages(lang, scenes, speech.durationSec, fps, { cancelled }) { f, total, page ->
-            val id = project.newFrameId()
-            project.writeFrame(id, page)
-            project.frames += id
-            if (f % 3 == 0) onStage("Drawing pages: ${f + 1} of $total", 0.35f + 0.35f * f / total)
+/**
+ * Draws the auto pages one by one, on demand, so they can go straight into the video
+ * encoder without being saved as files. [render] must be called with non-decreasing indexes.
+ */
+class AutoPages(lang: Lang, private val scenes: List<Scene>, voiceSec: Double, private val fps: Int) {
+    val count = max(1, ceil((VideoExporter.VOICE_DELAY_SEC + voiceSec + VideoExporter.VOICE_TAIL_SEC) * fps).toInt())
+    private val renderer = FlipRenderer(lang)
+    private val page = Bitmap.createBitmap(FRAME_W, FRAME_H, Bitmap.Config.ARGB_8888)
+    private val canvas = Canvas(page)
+    private var previous: Bitmap? = null
+    private var currentScene = -1
+    private var last = -1
+
+    fun render(f: Int): Bitmap {
+        require(f >= last) { "Pages must be drawn in order" }
+        if (f == last) return page
+        val t = f.toDouble() / fps - VideoExporter.VOICE_DELAY_SEC
+        val idx = scenes.indexOfLast { it.pageStart <= t }.coerceAtLeast(0)
+        if (idx != currentScene) {
+            // keep the last page of the previous sentence for the page-turn
+            if (currentScene >= 0) { previous?.recycle(); previous = page.copy(Bitmap.Config.ARGB_8888, false) }
+            currentScene = idx
         }
-        project.fps = fps
-        project.loopToVoice = false
-        project.repeat = 1
-        project.save()
-        return speech
+        renderer.render(canvas, scenes[idx], t, f / 2, previous)
+        last = f
+        return page
+    }
+
+    fun release() {
+        previous?.recycle(); previous = null
+        page.recycle()
     }
 }

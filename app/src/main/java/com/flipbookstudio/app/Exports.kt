@@ -28,7 +28,74 @@ object Exports {
     fun newFile(ctx: Context, projectName: String, tag: String): File {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val safe = projectName.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifEmpty { "flipbook" }
-        return File(File(ctx.filesDir, "exports").apply { mkdirs() }, "${safe}_${tag}_$stamp.mp4")
+        return File(exportsDir(ctx), "${safe}_${tag}_$stamp.mp4")
+    }
+
+    fun exportsDir(ctx: Context) = File(ctx.filesDir, "exports").apply { mkdirs() }
+
+    private fun coverFile(video: File) = File(video.parentFile, video.nameWithoutExtension + ".jpg")
+    private fun titleFile(video: File) = File(video.parentFile, video.nameWithoutExtension + ".txt")
+
+    /** Finished videos, newest first. */
+    fun listVideos(ctx: Context): List<File> =
+        (exportsDir(ctx).listFiles() ?: emptyArray())
+            .filter { it.extension == "mp4" && it.length() > 0 }
+            .sortedByDescending { it.lastModified() }
+
+    fun saveTitle(video: File, title: String) = titleFile(video).writeText(title)
+
+    fun title(video: File): String {
+        val t = titleFile(video)
+        if (t.exists()) return t.readText()
+        // older exports: name_lang_yyyyMMdd_HHmmss.mp4
+        return video.nameWithoutExtension.split('_').dropLast(3).joinToString(" ").ifEmpty { video.nameWithoutExtension }
+    }
+
+    fun language(video: File): String = when (video.nameWithoutExtension.split('_').let { it.getOrNull(it.size - 3) }) {
+        "en" -> "English"; "hi" -> "Hindi"; "silent" -> "No voice"; else -> ""
+    }
+
+    fun saveCover(video: File, page: android.graphics.Bitmap) {
+        val small = android.graphics.Bitmap.createScaledBitmap(page, 360, 640, true)
+        coverFile(video).outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        small.recycle()
+    }
+
+    /** Small picture of the video: the saved cover, or a frame read from the video (then saved). */
+    fun cover(video: File): android.graphics.Bitmap? {
+        val c = coverFile(video)
+        if (c.exists()) return android.graphics.BitmapFactory.decodeFile(c.absolutePath)
+        val r = android.media.MediaMetadataRetriever()
+        return try {
+            r.setDataSource(video.absolutePath)
+            r.getFrameAtTime(1_500_000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.also { saveCover(video, it) }
+        } catch (_: Exception) {
+            null
+        } finally {
+            r.release()
+        }
+    }
+
+    fun delete(video: File) {
+        video.delete(); coverFile(video).delete(); titleFile(video).delete()
+    }
+
+    fun durationSec(video: File): Double {
+        val r = android.media.MediaMetadataRetriever()
+        return try {
+            r.setDataSource(video.absolutePath)
+            (r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000.0
+        } catch (_: Exception) { 0.0 } finally { r.release() }
+    }
+
+    fun play(a: Activity, video: File) {
+        val uri = FileProvider.getUriForFile(a, "${a.packageName}.files", video)
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            a.startActivity(view)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(a, "No video player found – use Share instead", Toast.LENGTH_LONG).show()
+        }
     }
 
     /**

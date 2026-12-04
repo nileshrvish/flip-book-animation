@@ -19,7 +19,22 @@ import kotlin.math.roundToInt
  * Renders flipbook frames (+ optional voiceover) into a vertical H.264/AAC MP4,
  * the format Instagram Reels and YouTube Shorts accept.
  */
-class VideoExporter(private val project: Project) {
+class VideoExporter(
+    private val frameCount: Int,
+    private val fps: Int,
+    /** Without a voice: how many times the animation plays. */
+    private val repeat: Int,
+    /** With a voice: loop the animation until the voice ends (else hold the last page). */
+    private val loopToVoice: Boolean,
+    /** Returns page [index]. Indexes are requested in non-decreasing order, repeats included. */
+    private val pageAt: (Int) -> Bitmap,
+) {
+    /** Exports a hand-made project. */
+    constructor(project: Project) : this(
+        project.frames.size, project.fps, project.repeat, project.loopToVoice,
+        { i -> project.readFrame(project.frames[i]) },
+    )
+
 
     class Cancelled : Exception("Cancelled")
 
@@ -45,22 +60,22 @@ class VideoExporter(private val project: Project) {
 
     /** Length of the video in seconds for the given settings. */
     fun durationSec(speech: Speech?): Double {
-        val pass = project.frames.size.toDouble() / project.fps
+        val pass = frameCount.toDouble() / fps
         return if (speech != null) {
             // The video always lasts until the voice ends; with "loop" off the last frame is held.
             max(pass, voiceDelaySec + speech.durationSec + voiceTailSec)
         } else {
-            pass * project.repeat
+            pass * repeat
         }
     }
 
     fun export(out: File, speech: Speech?, onProgress: (Float) -> Unit) {
-        require(project.frames.isNotEmpty()) { "Add at least one frame" }
+        require(frameCount > 0) { "Add at least one frame" }
         val (w, h) = pickSize()
         val duration = durationSec(speech)
         val totalFrames = max(1, ceil(duration * outFps).toInt())
         // When "loop" is off and there is a voice, the animation plays once and holds its last frame.
-        val holdLast = speech != null && !project.loopToVoice
+        val holdLast = speech != null && !loopToVoice
 
         var audioFormat: MediaFormat? = null
         var audioSamples: List<Sample> = emptyList()
@@ -136,11 +151,11 @@ class VideoExporter(private val project: Project) {
                             codec.queueInputBuffer(inIdx, 0, 0, ptsOf(k), MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
-                            val n = project.frames.size
-                            val raw = (k.toLong() * project.fps / outFps).toInt()
+                            val n = frameCount
+                            val raw = (k.toLong() * fps / outFps).toInt()
                             val frameIndex = if (holdLast) raw.coerceAtMost(n - 1) else raw % n
                             if (frameIndex != cachedIndex || yuv == null) {
-                                yuv = toYuv(project.readFrame(project.frames[frameIndex]), w, h)
+                                yuv = toYuv(pageAt(frameIndex), w, h)
                                 cachedIndex = frameIndex
                             }
                             val size = writeInput(codec, inIdx, yuv!!)
