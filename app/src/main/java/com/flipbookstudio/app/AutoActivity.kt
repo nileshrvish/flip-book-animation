@@ -95,9 +95,21 @@ class AutoActivity : AppCompatActivity() {
         showSections()
 
         create.setOnClickListener { if (running) cancel() else start() }
+        onBackPressedDispatcher.addCallback(this, backWhileRunning)
     }
 
-    override fun onSupportNavigateUp(): Boolean { finish(); return true }
+    override fun onSupportNavigateUp(): Boolean { onBackPressedDispatcher.onBackPressed(); return true }
+
+    private val backWhileRunning = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(this@AutoActivity)
+                .setTitle("Stop making the video?")
+                .setMessage("The video is not finished yet. If you leave now it will be stopped.")
+                .setPositiveButton("Stop and leave") { _, _ -> cancel(); isEnabled = false; finish() }
+                .setNegativeButton("Keep making it", null)
+                .show()
+        }
+    }
 
     override fun onPause() {
         prefs.edit()
@@ -155,6 +167,7 @@ class AutoActivity : AppCompatActivity() {
         val sp = 0.5f + speed.progress / 100f
         val fps = fps()
         running = true; cancelled = false
+        backWhileRunning.isEnabled = true
         create.text = "Stop"
         results.removeAllViews()
         progress.visibility = View.VISIBLE
@@ -164,6 +177,8 @@ class AutoActivity : AppCompatActivity() {
         worker.execute {
             val made = mutableListOf<Triple<Project, java.io.File, Lang>>()
             var error: Throwable? = null
+            var inProgress: Project? = null
+            val warnings = mutableListOf<String>()
             try {
                 for ((k, job) in jobs.withIndex()) {
                     val (lang, script, voiceId) = job
@@ -175,6 +190,7 @@ class AutoActivity : AppCompatActivity() {
                     }
                     val projectName = if (jobs.size > 1) "$baseName (${if (lang == Lang.ENGLISH) "English" else "Hindi"})" else baseName
                     val project = Project.createUnique(this, projectName)
+                    inProgress = project
                     val d = AutoDirector(this).also { director = it }
                     val speech = d.make(project, lang, script, voiceId, sp, fps) { m, p -> report(m, p) }
                     director = null
@@ -184,14 +200,22 @@ class AutoActivity : AppCompatActivity() {
                     val out = Exports.newFile(this, project.name, lang.code)
                     ex.export(out, speech) { p -> report("Exporting video ${(p * 100).toInt()}%", 0.7f + 0.3f * p) }
                     exporter = null
+                    // look at a frame inside the second sentence (after doodle and caption have appeared)
+                    Exports.checkVideo(out, VideoExporter.VOICE_DELAY_SEC + minOf(speech.durationSec, 3.0))?.let { problem ->
+                        warnings += "${lang.label}: $problem. Please report this with the phone model and encoder “${ex.encoderName}”."
+                    }
                     runCatching { Exports.saveToGallery(this, out) }
                     made += Triple(project, out, lang)
+                    inProgress = null
                 }
             } catch (e: Throwable) {
                 error = e
+                // do not leave a half-made project with a blank page behind
+                inProgress?.dir?.deleteRecursively()
             }
             runOnUiThread {
                 running = false
+                backWhileRunning.isEnabled = false
                 director = null; exporter = null
                 create.text = "✨ Create video automatically"
                 progress.visibility = View.GONE
@@ -200,7 +224,7 @@ class AutoActivity : AppCompatActivity() {
                     error is AutoDirector.Cancelled || error is VideoExporter.Cancelled -> "Stopped."
                     error != null -> "Something went wrong: ${error.message}"
                     else -> "Done! Saved to your gallery: Movies/FlipbookStudio"
-                }
+                } + warnings.joinToString("") { "\n⚠ $it" }
                 for ((project, file, lang) in made) {
                     Exports.addResult(this, results, file, lang.label, project.name)
                     results.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {

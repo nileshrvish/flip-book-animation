@@ -1,0 +1,16 @@
+<resources>
+    <!--
+        Android 15 draws apps behind the status bar by default. Keep the classic layout
+        (content below the status bar and action bar, above the navigation bar).
+    -->
+    <style name="Theme.FlipbookStudio" parent="Theme.Material3.Light">
+        <item name="colorPrimary">@color/brand</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FFE1D6</item>
+        <item name="colorOnPrimaryContainer">@color/ink</item>
+        <item name="colorSecondary">@color/ink</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:statusBarColor">@color/brand_dark</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

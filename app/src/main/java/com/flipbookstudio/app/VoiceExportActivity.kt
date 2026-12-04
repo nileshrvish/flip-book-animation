@@ -337,13 +337,15 @@ class VoiceExportActivity : AppCompatActivity() {
                 ex.export(out, speech) { p ->
                     runOnUiThread { progress.setProgressCompat((p * 1000).toInt(), true) }
                 }
+                val problem = Exports.checkVideo(out, minOf(1.0, ex.durationSec(speech) / 2))
                 val galleryOk = runCatching { Exports.saveToGallery(this, out) }.getOrDefault(false)
                 runOnUiThread {
                     exporter = null
                     setBusy(false)
                     exportBtn.text = "🎬 Export MP4 (1080×1920)"
                     progress.visibility = View.GONE
-                    exportStatus.text = if (galleryOk) "Saved to your gallery: Movies/FlipbookStudio" else "Video is ready (share it below)."
+                    exportStatus.text = (if (galleryOk) "Saved to your gallery: Movies/FlipbookStudio" else "Video is ready (share it below).") +
+                        (problem?.let { "\n⚠ Check this video: $it. Please report this with the phone model and encoder “${ex.encoderName}”." } ?: "")
                     Exports.addResult(this, results, out, label, project.name)
                     then()
                 }

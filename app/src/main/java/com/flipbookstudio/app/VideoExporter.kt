@@ -25,6 +25,10 @@ class VideoExporter(private val project: Project) {
 
     @Volatile var cancelled = false
 
+    /** Name of the phone's video encoder used for the last export (for problem reports). */
+    var encoderName: String = ""
+        private set
+
     private val outFps = 30
     private val audioRate = 44100
     companion object {
@@ -79,6 +83,7 @@ class VideoExporter(private val project: Project) {
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        encoderName = "${codec.name} ${w}x$h"
         try {
             codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()

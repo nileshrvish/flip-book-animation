@@ -24,8 +24,10 @@ object TtsEngine {
     @Synchronized
     private fun engine(ctx: Context): OfflineTts {
         tts?.let { return it }
+        // Returns the espeak sample rate (22050) the first time, 0 if it was already
+        // started, and -1 if the espeak-ng data could not be loaded.
         val rc = piperPhonemizeInitialize(ctx.applicationContext)
-        check(rc == 0) { "Could not start the phonemizer (code $rc)" }
+        check(rc >= 0) { "Could not load the text-to-speech language data" }
         val cores = Runtime.getRuntime().availableProcessors()
         val config = OfflineTtsConfig(
             model = OfflineTtsModelConfig(

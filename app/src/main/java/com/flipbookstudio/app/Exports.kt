@@ -31,6 +31,32 @@ object Exports {
         return File(File(ctx.filesDir, "exports").apply { mkdirs() }, "${safe}_${tag}_$stamp.mp4")
     }
 
+    /**
+     * Reads one picture back from the finished video. Returns a problem description if the
+     * video has no picture or the picture is a single flat colour, else null.
+     */
+    fun checkVideo(file: File, atSec: Double): String? {
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            r.setDataSource(file.absolutePath)
+            val frame = r.getFrameAtTime((atSec * 1_000_000).toLong(), android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: return "the video has no picture"
+            val small = android.graphics.Bitmap.createScaledBitmap(frame, 54, 96, true)
+            val px = IntArray(54 * 96)
+            small.getPixels(px, 0, 54, 0, 0, 54, 96)
+            var min = 255; var max = 0
+            for (c in px) {
+                val l = ((c shr 16 and 0xff) * 3 + (c shr 8 and 0xff) * 6 + (c and 0xff)) / 10
+                if (l < min) min = l; if (l > max) max = l
+            }
+            return if (max - min < 12) "the picture is a single flat colour" else null
+        } catch (e: Exception) {
+            return "the video could not be read back (${e.message})"
+        } finally {
+            r.release()
+        }
+    }
+
     /** Copies the video into Movies/FlipbookStudio. Returns false if that was not possible. */
     fun saveToGallery(ctx: Context, file: File): Boolean {
         val cr = ctx.contentResolver
