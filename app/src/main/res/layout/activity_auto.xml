@@ -115,6 +115,12 @@
                         android:text="🎌 Anime cartoon story – a character, places, weather and camera moves" />
 
                     <RadioButton
+                        android:id="@+id/stylePictures"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="🖼️ My own pictures (e.g. AI anime art) – one per sentence, animated with the same camera moves, effects and subtitles" />
+
+                    <RadioButton
                         android:id="@+id/styleSmooth"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -126,6 +132,26 @@
                         android:layout_height="wrap_content"
                         android:text="📒 Classic hand-flipped doodles – 8 pages per second" />
                 </RadioGroup>
+
+                <LinearLayout
+                    android:id="@+id/picturesRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/pickPictures"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Choose pictures (in story order)" />
+
+                    <TextView
+                        android:id="@+id/picturesInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textSize="12sp" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/heroRow"

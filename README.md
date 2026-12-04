@@ -42,6 +42,11 @@ cartoon, still fully offline:
 - The object a sentence talks about (phone, star, gift, trophy, ₹…) pops up in a bubble, and the
   sentence is shown as anime subtitles with the spoken word highlighted.
 
+**🖼️ My own pictures**: pick one picture per sentence (for example anime art you made with an AI image
+app) and the app animates them the same way: slow zoom and pan, shake on *suddenly*, weather, manga
+effects, wipes and subtitles in sync with the voice. Pictures are cropped to 9:16 and repeat if there
+are fewer pictures than sentences.
+
 Sample frames: [preview/anime-station.png](preview/anime-station.png),
 [preview/anime-golu.png](preview/anime-golu.png), characters [preview/anime-characters.png](preview/anime-characters.png),
 places [preview/anime-places.png](preview/anime-places.png).

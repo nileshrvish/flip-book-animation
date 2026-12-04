@@ -171,4 +171,32 @@ Riya ran as fast as she could."""
             File(outDir, "$name.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
+
+    @Test
+    fun animatesOwnPictures() {
+        // stand-in "AI pictures": a few backdrops saved as JPEG, landscape-shaped to test the crop
+        val dir = File(outDir, "pics").apply { deleteRecursively(); mkdirs() }
+        val bd = Backdrop(Lang.ENGLISH)
+        listOf(Setting.STATION to TimeOfDay.NIGHT, Setting.FOREST to TimeOfDay.DAY, Setting.SEA to TimeOfDay.EVENING).forEachIndexed { i, (st, tm) ->
+            val b = bd.get(st, tm, Weather.CLEAR)
+            val land = Bitmap.createBitmap(b, 0, 0, b.width, b.width * 9 / 16)
+            File(dir, "%03d.jpg".format(i)).outputStream().use { land.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        }
+        val sentences = AutoDirector.splitScript(station)
+        val (speech, scenes) = fakeVoice(sentences)
+        val beats = StoryPlanner.plan(scenes, station)
+        val files = dir.listFiles()!!.sortedBy { it.name }
+        val pages = AnimePages(Lang.ENGLISH, beats, speech, 24, 1, true, com.flipbookstudio.app.anime.StoryPictures(files))
+        val picks = beats.map { ((it.scene.voiceStart + 1.2 + 0.3) * 24).toInt() }.toSet()
+        val keep = mutableListOf<Bitmap>()
+        for (f in 0 until pages.count) {
+            val page = pages.render(f)
+            if (f in picks) keep += Bitmap.createScaledBitmap(page, FRAME_W / 3, FRAME_H / 3, true)
+        }
+        pages.release()
+        val sheet = Bitmap.createBitmap(keep.size * FRAME_W / 3, FRAME_H / 3, Bitmap.Config.ARGB_8888)
+        val c = Canvas(sheet)
+        keep.forEachIndexed { i, b -> c.drawBitmap(b, i * FRAME_W / 3f, 0f, null) }
+        File(outDir, "pictures.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 }

@@ -58,6 +58,42 @@ class AutoActivity : AppCompatActivity() {
 
     private val prefs by lazy { getSharedPreferences("auto", MODE_PRIVATE) }
 
+    private val picturesDir by lazy { java.io.File(filesDir, "story-pictures") }
+
+    private fun pictureFiles(): List<java.io.File> =
+        picturesDir.listFiles { f -> f.name.endsWith(".jpg") }?.sortedBy { it.name } ?: emptyList()
+
+    private val pickPictures = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(60)
+    ) { uris -> if (uris.isNotEmpty()) savePictures(uris) }
+
+    /** Copies the chosen pictures into the app, so they stay available. */
+    private fun savePictures(uris: List<android.net.Uri>) {
+        findViewById<TextView>(R.id.picturesInfo).text = "Saving ${uris.size} pictures…"
+        worker.execute {
+            picturesDir.deleteRecursively(); picturesDir.mkdirs()
+            var ok = 0
+            for ((i, uri) in uris.withIndex()) {
+                runCatching {
+                    val tmp = java.io.File(cacheDir, "pick.tmp")
+                    contentResolver.openInputStream(uri)!!.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+                    val b = com.flipbookstudio.app.anime.StoryPictures.loadCover(tmp, 1188, 2112)
+                    java.io.File(picturesDir, "%03d.jpg".format(i)).outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+                    b.recycle(); tmp.delete()
+                    ok++
+                }
+            }
+            runOnUiThread { showPictures(); if (ok < uris.size) Toast.makeText(this, "${uris.size - ok} pictures could not be read", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    private fun showPictures() {
+        val n = pictureFiles().size
+        findViewById<TextView>(R.id.picturesInfo).text = if (n == 0)
+            "Pick one picture for each sentence, in the order of the story (portrait 9:16 looks best). If there are fewer pictures than sentences, they repeat."
+        else "$n pictures chosen. Sentence 1 uses picture 1, sentence 2 uses picture 2, and so on."
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_auto)
@@ -84,7 +120,12 @@ class AutoActivity : AppCompatActivity() {
         hi.voice.setSelection(prefs.getInt("hiVoice", 0).coerceIn(0, hi.voices.size - 1))
         language.check(when (prefs.getString("lang", "en")) { "hi" -> R.id.langHindi; "both" -> R.id.langBoth; else -> R.id.langEnglish })
         val savedStyle = prefs.getString("style", null) ?: if (prefs.getInt("fps", 12) == 8) "classic" else "anime"
-        style.check(when (savedStyle) { "classic" -> R.id.styleClassic; "smooth" -> R.id.styleSmooth; else -> R.id.styleAnime })
+        style.check(when (savedStyle) { "classic" -> R.id.styleClassic; "smooth" -> R.id.styleSmooth; "pictures" -> R.id.stylePictures; else -> R.id.styleAnime })
+        findViewById<View>(R.id.pickPictures).setOnClickListener {
+            pickPictures.launch(androidx.activity.result.PickVisualMediaRequest(
+                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+        showPictures()
         hero.check(when (prefs.getString("hero", "auto")) { "girl" -> R.id.heroGirl; "boy" -> R.id.heroBoy; else -> R.id.heroAuto })
         style.setOnCheckedChangeListener { _, _ -> showSections() }
         speed.progress = prefs.getInt("speed", 50)
@@ -125,7 +166,7 @@ class AutoActivity : AppCompatActivity() {
             .putInt("enVoice", en.voice.selectedItemPosition)
             .putInt("hiVoice", hi.voice.selectedItemPosition)
             .putString("lang", when (language.checkedRadioButtonId) { R.id.langHindi -> "hi"; R.id.langBoth -> "both"; else -> "en" })
-            .putString("style", when (style.checkedRadioButtonId) { R.id.styleClassic -> "classic"; R.id.styleSmooth -> "smooth"; else -> "anime" })
+            .putString("style", when (style.checkedRadioButtonId) { R.id.styleClassic -> "classic"; R.id.styleSmooth -> "smooth"; R.id.stylePictures -> "pictures"; else -> "anime" })
             .putString("hero", when (hero.checkedRadioButtonId) { R.id.heroGirl -> "girl"; R.id.heroBoy -> "boy"; else -> "auto" })
             .putInt("speed", speed.progress)
             .apply()
@@ -144,7 +185,9 @@ class AutoActivity : AppCompatActivity() {
         else -> listOf(Lang.ENGLISH)
     }
 
-    private fun anime() = style.checkedRadioButtonId == R.id.styleAnime
+    private fun anime() = style.checkedRadioButtonId == R.id.styleAnime || style.checkedRadioButtonId == R.id.stylePictures
+
+    private fun usePictures() = style.checkedRadioButtonId == R.id.stylePictures
 
     private fun fps() = when (style.checkedRadioButtonId) { R.id.styleClassic -> 8; R.id.styleSmooth -> 12; else -> 24 }
 
@@ -154,7 +197,8 @@ class AutoActivity : AppCompatActivity() {
         val l = langs()
         en.root.visibility = if (Lang.ENGLISH in l) View.VISIBLE else View.GONE
         hi.root.visibility = if (Lang.HINDI in l) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.heroRow).visibility = if (anime()) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.heroRow).visibility = if (anime() && !usePictures()) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.picturesRow).visibility = if (usePictures()) View.VISIBLE else View.GONE
     }
 
     private fun cancel() {
@@ -169,6 +213,9 @@ class AutoActivity : AppCompatActivity() {
         for (l in langs) if (AutoDirector.splitScript(box(l).script.text.toString()).isEmpty()) {
             Toast.makeText(this, "Write the ${l.label} script first", Toast.LENGTH_LONG).show(); return
         }
+        if (usePictures() && pictureFiles().isEmpty()) {
+            Toast.makeText(this, "Choose your pictures first", Toast.LENGTH_LONG).show(); return
+        }
         Exports.askStoragePermissionIfNeeded(this)
         val baseName = name.text.toString().trim().ifEmpty {
             box(langs.first()).script.text.toString().trim().split(Regex("\\s+")).take(4).joinToString(" ")
@@ -177,6 +224,7 @@ class AutoActivity : AppCompatActivity() {
         val sp = 0.5f + speed.progress / 100f
         val fps = fps()
         val anime = anime()
+        val pictures = if (usePictures()) pictureFiles() else null
         val seed = baseName.lowercase().hashCode()
         val female = when (hero.checkedRadioButtonId) {
             R.id.heroGirl -> true
@@ -219,7 +267,8 @@ class AutoActivity : AppCompatActivity() {
                     val releasePages: () -> Unit
                     if (anime) {
                         val beats = com.flipbookstudio.app.anime.StoryPlanner.plan(scenes, script)
-                        val ap = com.flipbookstudio.app.anime.AnimePages(lang, beats, speech, fps, seed, female)
+                        val ap = com.flipbookstudio.app.anime.AnimePages(lang, beats, speech, fps, seed, female,
+                            pictures?.let { com.flipbookstudio.app.anime.StoryPictures(it) })
                         pageCount = ap.count; renderPage = ap::render; releasePages = ap::release
                     } else {
                         val fp = AutoPages(lang, scenes, speech.durationSec, fps)

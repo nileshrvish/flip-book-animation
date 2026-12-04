@@ -79,6 +79,8 @@ class AnimeRenderer(
     friend: Look,
     seed: Int,
     private val endTime: Double,
+    /** When set, the user's pictures are shown instead of the drawn cartoon. */
+    private val pictures: StoryPictures? = null,
 ) {
     private val backdrop = Backdrop(lang)
     private val heroP = CharacterPainter(hero, seed)
@@ -109,7 +111,21 @@ class AnimeRenderer(
         private const val CAP_WIDTH = 960
     }
 
-    fun release() = backdrop.release()
+    fun release() { backdrop.release(); pictures?.release() }
+
+    /** Slow zoom and pan over the user's picture, alternating direction from sentence to sentence. */
+    private fun drawPicture(canvas: Canvas, idx: Int, b: Beat, p: Double, shx: Float, shy: Float) {
+        val pic = pictures!!.get(idx)
+        val e = ease(p).toFloat()
+        val base = when (b.shot) { Shot.CLOSE -> 1.08f; Shot.MEDIUM -> 1.03f; Shot.WIDE -> 1f }
+        val z = base * if (idx % 2 == 0) 1f + 0.12f * e else 1.12f - 0.12f * e
+        val panX = b.panDir * 45f * (e - 0.5f)
+        val panY = -25f * e
+        val w = StoryPictures.W * z; val h = StoryPictures.H * z
+        val cx = FRAME_W / 2f + panX + shx; val cy = FRAME_H / 2f + panY + shy
+        rect.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+        canvas.drawBitmap(pic, null, rect, bmpPaint)
+    }
 
     private fun ease(x: Double) = (1 - cos(x.coerceIn(0.0, 1.0) * PI)) / 2
 
@@ -142,6 +158,17 @@ class AnimeRenderer(
             shx = (sin(local * 71) * a).toFloat(); shy = (cos(local * 53) * a).toFloat()
         }
         if (b.emotion == Emotion.SCARED) { shx += (sin(clock * 37) * 2.5).toFloat() }
+
+        if (pictures != null) {
+            drawPicture(canvas, idx, b, p, shx, shy)
+            if (!indoor) weather(canvas, b.weather, clock)
+            ambientFront(canvas, b, clock, indoor)
+            emotionFx(canvas, b, local, clock, 1f, 540f, 540f, 980f)
+            fill.shader = vignette; canvas.drawRect(0f, 0f, FRAME_W.toFloat(), FRAME_H.toFloat(), fill); fill.shader = null
+            captions(canvas, b, t - sc.voiceStart)
+            if (previous != null) transition(canvas, b, if (idx > 0) beats[idx - 1] else null, local, previous)
+            return
+        }
 
         // ---- background (moves less than the characters, for depth) ----
         val bg = backdrop.get(b.setting, b.time, b.weather)
@@ -643,6 +670,7 @@ class AnimePages(
     lang: Lang, private val beats: List<Beat>, speech: Speech, private val fps: Int,
     /** Same seed and gender = same characters, e.g. for the English and Hindi video of one story. */
     seed: Int, female: Boolean,
+    pictures: StoryPictures? = null,
 ) {
     val count = max(1, ceil((VideoExporter.VOICE_DELAY_SEC + speech.durationSec + VideoExporter.VOICE_TAIL_SEC) * fps).toInt())
     private val lips = LipSync(speech)
@@ -655,7 +683,7 @@ class AnimePages(
 
     init {
         val hero = Look.hero(seed, female)
-        renderer = AnimeRenderer(lang, beats, hero, Look.friend(hero, seed), seed, speech.durationSec + VideoExporter.VOICE_TAIL_SEC)
+        renderer = AnimeRenderer(lang, beats, hero, Look.friend(hero, seed), seed, speech.durationSec + VideoExporter.VOICE_TAIL_SEC, pictures)
     }
 
     fun render(f: Int): Bitmap {
