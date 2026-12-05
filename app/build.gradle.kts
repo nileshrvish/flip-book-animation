@@ -11,8 +11,8 @@ android {
         applicationId = "com.flipbookstudio.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     // One APK per CPU type keeps each download smaller. Nearly every modern phone is arm64-v8a.
@@ -92,10 +92,15 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.6.1")
     testImplementation("junit:junit:4.13.2")
+    // ONNX Runtime Java API for the on-phone image model (classes only; the native libraries are
+    // renamed copies in jniLibs, see scripts/fetch_models.sh)
+    implementation(files("libs/onnxruntime-android-classes.jar"))
     testImplementation("org.robolectric:robolectric:4.14.1")
+    // desktop build of the same ONNX Runtime, to test the image pipeline on the computer
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
 }
 
-// The Kokoro model and the sherpa-onnx native libraries are large, so they are not kept in git.
+// The Kokoro model, the sherpa-onnx and ONNX Runtime native libraries are large, so they are not kept in git.
 // Run scripts/fetch_models.sh once before building.
 val checkModels by tasks.registering {
     doLast {
@@ -104,6 +109,8 @@ val checkModels by tasks.registering {
             "src/main/assets/kokoro/voices.bin",
             "src/main/assets/kokoro/tokens.txt",
             "src/main/jniLibs/arm64-v8a/libsherpa-onnx-jni.so",
+            "src/main/jniLibs/arm64-v8a/libonnxruntime_img.so",
+            "libs/onnxruntime-android-classes.jar",
         )
         val missing = needed.filter { !file(it).exists() }
         if (missing.isNotEmpty()) {

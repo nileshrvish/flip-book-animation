@@ -30,4 +30,22 @@ if [ ! -f "$APP/jniLibs/arm64-v8a/libsherpa-onnx-jni.so" ]; then
     cp "$TMP/jniLibs/$abi/libsherpa-onnx-jni.so" "$TMP/jniLibs/$abi/libonnxruntime.so" "$APP/jniLibs/$abi/"
   done
 fi
+# ONNX Runtime for the on-phone image model (Java API). The voice engine needs its own
+# libonnxruntime.so (1.28.2), so this copy is renamed to libonnxruntime_img.so and its JNI
+# library is patched to load that name. Needs patchelf (pip install patchelf).
+ORT_VERSION="1.32.0"
+if [ ! -f "$APP/jniLibs/arm64-v8a/libonnxruntime_img.so" ] || [ ! -f "$ROOT/app/libs/onnxruntime-android-classes.jar" ]; then
+  echo "Downloading ONNX Runtime $ORT_VERSION for Android ..."
+  curl -fSL -o "$TMP/ort.aar" \
+    "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/$ORT_VERSION/onnxruntime-android-$ORT_VERSION.aar"
+  mkdir -p "$TMP/ort" "$ROOT/app/libs"
+  (cd "$TMP/ort" && unzip -q ../ort.aar)
+  cp "$TMP/ort/classes.jar" "$ROOT/app/libs/onnxruntime-android-classes.jar"
+  for abi in arm64-v8a armeabi-v7a; do
+    cp "$TMP/ort/jni/$abi/libonnxruntime.so" "$APP/jniLibs/$abi/libonnxruntime_img.so"
+    cp "$TMP/ort/jni/$abi/libonnxruntime4j_jni.so" "$APP/jniLibs/$abi/libonnxruntime4j_jni.so"
+    patchelf --set-soname libonnxruntime_img.so "$APP/jniLibs/$abi/libonnxruntime_img.so"
+    patchelf --replace-needed libonnxruntime.so libonnxruntime_img.so "$APP/jniLibs/$abi/libonnxruntime4j_jni.so"
+  done
+fi
 echo "Done."

@@ -30,6 +30,8 @@ class Look(
     val top: Int, val topShade: Int, val accent: Int,
     val bottom: Int, val shoes: Int,
     val skin: Int = c(0xFFFFE7DA), val skinShade: Int = c(0xFFF3C2AE),
+    /** The same character in words, for AI pictures. */
+    val description: String = "",
 ) {
     companion object {
         private val hairs = listOf(
@@ -55,12 +57,29 @@ class Look(
             longArrayOf(0xFFF48FB1, 0xFFD46E92, 0xFFFFFFFF, 0xFF5A4E8C, 0xFFFFFFFF), // pink
         )
 
-        private fun build(female: Boolean, style: HairStyle, h: Int, e: Int, o: Int) = Look(
-            female, style,
-            c(hairs[h][0]), c(hairs[h][1]), c(hairs[h][2]),
-            c(eyes[e].first), c(eyes[e].second),
-            c(outfits[o][0]), c(outfits[o][1]), c(outfits[o][2]), c(outfits[o][3]), c(outfits[o][4]),
+        private val hairNames = listOf("dark navy blue", "chestnut brown", "pink", "black", "orange", "lavender purple", "sky blue")
+        private val eyeNames = listOf("blue", "green", "amber brown", "red", "violet", "golden")
+        private val outfitNames = listOf(
+            "a white sailor school uniform with a navy collar and red ribbon",
+            "an orange hoodie", "a light blue hoodie", "a yellow hoodie", "a green hoodie", "a pink hoodie",
         )
+
+        private fun build(female: Boolean, style: HairStyle, h: Int, e: Int, o: Int): Look {
+            val hairWords = when (style) {
+                HairStyle.LONG -> "long straight"; HairStyle.TWIN_TAILS -> "twin-tail"; HairStyle.BOB -> "short bob"
+                HairStyle.SPIKY -> "short spiky"; HairStyle.MESSY -> "messy short"
+            }
+            val who = if (female) "a young girl" else "a young boy"
+            val bottom = if (female) "a long skirt, modest clothes" else "long pants"
+            val desc = "$who with $hairWords ${hairNames[h]} hair and ${eyeNames[e]} eyes, wearing ${outfitNames[o]} and $bottom"
+            return Look(
+                female, style,
+                c(hairs[h][0]), c(hairs[h][1]), c(hairs[h][2]),
+                c(eyes[e].first), c(eyes[e].second),
+                c(outfits[o][0]), c(outfits[o][1]), c(outfits[o][2]), c(outfits[o][3]), c(outfits[o][4]),
+                description = desc,
+            )
+        }
 
         /** The hero of a story: [seed] keeps the same look for the same story. */
         fun hero(seed: Int, female: Boolean): Look {

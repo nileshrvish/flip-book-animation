@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Only for the optional AI scenes: the online image service and the one-time model download. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Only needed on Android 8/9 to save the video into the Movies folder. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

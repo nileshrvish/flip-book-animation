@@ -23,6 +23,15 @@ class StoryPictures(private val files: List<File>) {
         const val W = (FRAME_W * 1.1f).toInt()
         const val H = (FRAME_H * 1.1f).toInt()
 
+        /** [src] scaled and cropped to fill [w]×[h]. */
+        fun cover(src: Bitmap, w: Int, h: Int): Bitmap {
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val s = max(w.toFloat() / src.width, h.toFloat() / src.height)
+            val dw = src.width * s; val dh = src.height * s
+            Canvas(out).drawBitmap(src, null, RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
+            return out
+        }
+
         /** Decodes [f] cropped to fill [w]×[h]. */
         fun loadCover(f: File, w: Int, h: Int): Bitmap {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

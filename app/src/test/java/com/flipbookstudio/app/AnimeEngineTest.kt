@@ -199,4 +199,39 @@ Riya ran as fast as she could."""
         keep.forEachIndexed { i, b -> c.drawBitmap(b, i * FRAME_W / 3f, 0f, null) }
         File(outDir, "pictures.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+
+    @Test
+    fun paintsAiScenesForTheStory() {
+        val model = System.getenv("AI_MODEL_DIR")?.let { File(it) }
+        val sentences = AutoDirector.splitScript(station)
+        val (speech, scenes) = fakeVoice(sentences)
+        val beats = StoryPlanner.plan(scenes, station)
+        val hero = Look.hero(42, StoryPlanner.heroIsFemale(station))
+        beats.forEach { b ->
+            println("PROMPT short: " + com.flipbookstudio.app.ai.ScenePrompts.build(b, hero, b.scene.text, true))
+        }
+        println("PROMPT long: " + com.flipbookstudio.app.ai.ScenePrompts.build(beats[2], hero, beats[2].scene.text, false))
+        org.junit.Assume.assumeTrue(model != null && File(model, "unet.onnx").exists())
+        val dir = File(outDir, "ai").apply { deleteRecursively(); mkdirs() }
+        val prompts = beats.map { com.flipbookstudio.app.ai.ScenePrompts.build(it, hero, it.scene.text, true) }
+        val files = beats.indices.map { File(dir, "%03d.jpg".format(it + 1)) }
+        com.flipbookstudio.app.ai.LcmPipeline(model!!, 4).generate(prompts, 448, 768, 4, beats.indices.map { 42000L + it },
+            { p, m -> println("AI %.2f %s".format(p, m)) }) { i, px ->
+            val b = Bitmap.createBitmap(px, 448, 768, Bitmap.Config.ARGB_8888)
+            val cover = com.flipbookstudio.app.anime.StoryPictures.cover(b, com.flipbookstudio.app.anime.StoryPictures.W, com.flipbookstudio.app.anime.StoryPictures.H)
+            files[i].outputStream().use { cover.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        }
+        val pages = AnimePages(Lang.ENGLISH, beats, speech, 24, 42, true, com.flipbookstudio.app.anime.StoryPictures(files))
+        val picks = beats.map { ((it.scene.voiceStart + 1.2 + 0.3) * 24).toInt() }.toSet()
+        val keep = mutableListOf<Bitmap>()
+        for (f in 0 until pages.count) {
+            val page = pages.render(f)
+            if (f in picks) keep += Bitmap.createScaledBitmap(page, FRAME_W / 3, FRAME_H / 3, true)
+        }
+        pages.release()
+        val sheet = Bitmap.createBitmap(keep.size * FRAME_W / 3, FRAME_H / 3, Bitmap.Config.ARGB_8888)
+        val c = Canvas(sheet)
+        keep.forEachIndexed { i, b -> c.drawBitmap(b, i * FRAME_W / 3f, 0f, null) }
+        File(outDir, "ai-station.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 }

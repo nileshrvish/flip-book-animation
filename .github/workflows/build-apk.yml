@@ -27,10 +27,13 @@ jobs:
           path: |
             app/src/main/assets/kokoro
             app/src/main/jniLibs
-          key: models-kokoro-int8-multi-lang-v1_0-sherpa-2.0.3
+            app/libs
+          key: models-kokoro-int8-multi-lang-v1_0-sherpa-2.0.3-ort-1.32.0
 
       - name: Download voice model and native libraries
-        run: ./scripts/fetch_models.sh
+        run: |
+          pip install patchelf
+          ./scripts/fetch_models.sh
 
       - name: Build
         run: gradle assembleRelease --no-daemon

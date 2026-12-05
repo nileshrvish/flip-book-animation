@@ -42,6 +42,28 @@ cartoon, still fully offline:
 - The object a sentence talks about (phone, star, gift, trophy, ₹…) pops up in a bubble, and the
   sentence is shown as anime subtitles with the spoken word highlighted.
 
+### 🤖 AI scenes style
+
+Choose **AI scenes**: the app paints **a new anime picture for every sentence**, made from what the sentence
+says plus the place, time, weather, feeling and action the story planner found, with the same main
+character described in every picture. The pictures then get the same camera moves, effects, wipes and
+subtitles as the cartoon style. Two painters:
+
+- **☁️ Online AI** (any phone, about 10 s per scene): any service with an OpenAI-style
+  `images/generations` endpoint. Presets for OpenAI and Together AI (FLUX), or *Other* with your own
+  address and model. You enter your own API key; it is kept only on the phone. The service usually
+  charges per picture.
+- **📱 On this phone** (offline, free): an 8-bit LCM-Dreamshaper v7 model (MIT licence) that the app
+  downloads once (1.3 GB) from
+  [huggingface.co/ligxt/flipbook-studio-anime-lcm-int8](https://huggingface.co/ligxt/flipbook-studio-anime-lcm-int8).
+  It runs with ONNX Runtime on the CPU in 4 steps at 448×768. Needs a 64-bit phone with about 8 GB of memory;
+  expect roughly a minute per scene on a recent flagship (34 s per scene on a 4-core desktop CPU).
+
+English sentences are used word for word in the picture descriptions. For Hindi-only scripts the
+descriptions come from the story planner (place, time, feeling, action, objects), and with **Both**
+the Hindi video reuses the English video's pictures when the sentences line up.
+Sample: [preview/ai-scenes-station.png](preview/ai-scenes-station.png).
+
 **🖼️ My own pictures**: pick one picture per sentence (for example anime art you made with an AI image
 app) and the app animates them the same way: slow zoom and pan, shake on *suddenly*, weather, manga
 effects, wipes and subtitles in sync with the voice. Pictures are cropped to 9:16 and repeat if there
@@ -84,6 +106,7 @@ English quality is very good. Kokoro's Hindi voices are rated grade C: understan
 Requirements: JDK 17+, Android SDK (platform 35), Gradle 8.9+.
 
 ```bash
+pip install patchelf               # used by the fetch script
 ./scripts/fetch_models.sh        # downloads the 136 MB voice model + native libraries
 gradle assembleRelease           # or ./gradlew if you add a wrapper
 ```
@@ -99,6 +122,8 @@ Each APK is about 165 MB because the voice model is inside it.
 
 `gradle testReleaseUnitTest` runs Robolectric tests that check sentence splitting and doodle choice,
 and render sample pages to `app/build/auto-preview/` and anime frames to `app/build/anime-preview/`.
+With `AI_MODEL_DIR` pointing at the downloaded on-phone model, `LcmPipelineTest` and
+`AnimeEngineTest.paintsAiScenesForTheStory` also run the image pipeline on the computer.
 
 The GitHub Actions workflow in `.github/workflows/build-apk.yml` builds both APKs on every push.
 Download them from the run's **Artifacts**.
