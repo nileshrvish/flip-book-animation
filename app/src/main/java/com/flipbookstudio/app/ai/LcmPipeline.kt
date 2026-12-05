@@ -19,7 +19,7 @@ import kotlin.math.sqrt
 
 /**
  * Text-to-image with a Latent Consistency Model (Stable Diffusion 1.5 family) on ONNX Runtime.
- * The model folder holds text_encoder.onnx, unet.onnx, vae_decoder.onnx, vocab.json and merges.txt.
+ * The model folder holds text_encoder.onnx, unet_mha.onnx, vae_decoder.onnx, vocab.json and merges.txt.
  *
  * Pictures are made in three passes (all prompts → text, all pictures → UNet, all → VAE) so only
  * one of the three networks is in memory at a time.
@@ -35,6 +35,11 @@ class LcmPipeline(private val dir: File, private val threads: Int = 4) {
 
     companion object {
         const val GUIDANCE = 8.0
+        /**
+         * The UNet with its attention blocks replaced by ONNX Runtime's MultiHeadAttention operator,
+         * which never builds the full attention matrix: peak memory 1.2 GB instead of 6.7 GB at 448×768.
+         */
+        const val UNET_FILE = "unet_mha.onnx"
         private const val TRAIN_STEPS = 1000
         private const val ORIGIN_STEPS = 50
         private const val LATENT_SCALE = 0.18215f
@@ -71,17 +76,26 @@ class LcmPipeline(private val dir: File, private val threads: Int = 4) {
         }
     }
 
-    private fun session(name: String): OrtSession {
+    /**
+     * [lean] trades a little speed for less memory: no memory arena, no memory plan and no
+     * pre-packed weight copies. Phones only give one app part of their memory.
+     */
+    private fun session(name: String, lean: Boolean): OrtSession {
         val opts = OrtSession.SessionOptions()
         opts.setIntraOpNumThreads(threads)
         opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.EXTENDED_OPT)
+        if (lean) {
+            opts.setCPUArenaAllocator(false)
+            opts.setMemoryPatternOptimization(false)
+            opts.addConfigEntry("session.disable_prepacking", "1")
+        }
         return env.createSession(File(dir, name).absolutePath, opts)
     }
 
     private fun check() { if (cancelled) throw Cancelled() }
 
     /** Pass 1: prompt texts → CLIP embeddings (77 × 768 each). */
-    fun encode(prompts: List<String>): List<FloatArray> = session("text_encoder.onnx").use { s ->
+    fun encode(prompts: List<String>): List<FloatArray> = session("text_encoder.onnx", lean = true).use { s ->
         prompts.map { p ->
             check()
             val ids = tokenizer.encode(p)
@@ -102,7 +116,7 @@ class LcmPipeline(private val dir: File, private val threads: Int = 4) {
     fun denoise(
         embeddings: List<FloatArray>, width: Int, height: Int, steps: Int, seeds: List<Long>,
         onStep: (Int, Int) -> Unit = { _, _ -> },
-    ): List<FloatArray> = session("unet.onnx").use { s ->
+    ): List<FloatArray> = session(UNET_FILE, lean = false).use { s ->
         val h8 = height / 8; val w8 = width / 8
         val shape = longArrayOf(1, 4, h8.toLong(), w8.toLong())
         val n = 4 * h8 * w8
@@ -149,7 +163,7 @@ class LcmPipeline(private val dir: File, private val threads: Int = 4) {
 
     /** Pass 3: latents → ARGB pixels (width × height). */
     fun decode(latents: List<FloatArray>, width: Int, height: Int, onImage: (Int, IntArray) -> Unit) {
-        session("vae_decoder.onnx").use { s ->
+        session("vae_decoder.onnx", lean = true).use { s ->
             val shape = longArrayOf(1, 4, (height / 8).toLong(), (width / 8).toLong())
             for ((idx, lat) in latents.withIndex()) {
                 check()

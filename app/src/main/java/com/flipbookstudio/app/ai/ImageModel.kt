@@ -23,7 +23,7 @@ object ImageModel {
         Part("merges.txt", 524619, "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a"),
         Part("vae_decoder.onnx", 198093688, "0ea3df9f76ff9de5cea29106f246bf9b71297d418b013404f91dae5a0ddba98e"),
         Part("text_encoder.onnx", 238013977, "9c37191083e9b25ef2cec78dfc5605db60da289ca6705a1e9358cfad5bd3413d"),
-        Part("unet.onnx", 863945071, "da503fb86f71d2f147691c592f5a71b3fb1811951cb180357e5652314ae37a12"),
+        Part("unet_mha.onnx", 862268858, "89d0583221b5540437a3f4ad5eefe349b1338a1e3f2f24d95cd3a42c4ea2af23"),
     )
     val totalBytes = parts.sumOf { it.size }
 
@@ -40,6 +40,12 @@ object ImageModel {
     }
 
     fun delete(ctx: Context) { dir(ctx).deleteRecursively() }
+
+    /** Removes files of older model versions (e.g. the first unet.onnx, which needed too much memory). */
+    fun removeOldFiles(ctx: Context) {
+        val keep = parts.flatMap { listOf(it.name, it.name + ".part") }.toSet() + "verified"
+        dir(ctx).listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
+    }
 
     /** Problems that make on-phone pictures fail or be very slow on this phone, or null if it looks fine. */
     fun phoneWarning(ctx: Context): String? {
@@ -61,6 +67,7 @@ object ImageModel {
     fun download(ctx: Context, isCancelled: () -> Boolean, onProgress: (Long, String) -> Unit) {
         val d = dir(ctx).apply { mkdirs() }
         File(d, "verified").delete()
+        removeOldFiles(ctx)
         if (d.usableSpace < totalBytes - downloadedBytes(ctx) + 200_000_000L) {
             throw IOException("Not enough free space: the AI model needs %.1f GB.".format(totalBytes / 1e9))
         }

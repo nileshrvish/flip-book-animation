@@ -24,7 +24,7 @@ class LcmPipelineTest {
 
     @Test
     fun makesPictures() {
-        assumeTrue(dir != null && File(dir, "unet.onnx").exists())
+        assumeTrue(dir != null && File(dir, LcmPipeline.UNET_FILE).exists())
         val prompts = listOf(
             "anime key visual, 2d cel shading, clean lineart, vibrant colors, a girl with short purple hair and green eyes in a pink school uniform, looking scared, on an empty railway station platform at night, flickering lights",
             "anime key visual, 2d cel shading, clean lineart, vibrant colors, a little boy with brown spiky hair in a green hoodie, happy, flying over snowy mountains at sunset, clouds",

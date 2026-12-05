@@ -56,8 +56,10 @@ subtitles as the cartoon style. Two painters:
 - **📱 On this phone** (offline, free): an 8-bit LCM-Dreamshaper v7 model (MIT licence) that the app
   downloads once (1.3 GB) from
   [huggingface.co/ligxt/flipbook-studio-anime-lcm-int8](https://huggingface.co/ligxt/flipbook-studio-anime-lcm-int8).
-  It runs with ONNX Runtime on the CPU in 4 steps at 448×768. Needs a 64-bit phone with about 8 GB of memory;
-  expect roughly a minute per scene on a recent flagship (34 s per scene on a 4-core desktop CPU).
+  It runs with ONNX Runtime on the CPU in 4 steps at 448×768. The UNet's attention blocks are replaced by
+  ONNX Runtime's `MultiHeadAttention` operator, so it never builds the full attention matrix: peak memory
+  about 1.2 GB instead of 6.7 GB. Needs a 64-bit phone with about 8 GB of memory; the voice model is freed
+  while painting. Expect well under a minute per scene on a recent flagship (about 25 s on a 4-core desktop CPU).
 
 English sentences are used word for word in the picture descriptions. For Hindi-only scripts the
 descriptions come from the story planner (place, time, feeling, action, objects), and with **Both**

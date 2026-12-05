@@ -211,7 +211,7 @@ Riya ran as fast as she could."""
             println("PROMPT short: " + com.flipbookstudio.app.ai.ScenePrompts.build(b, hero, b.scene.text, true))
         }
         println("PROMPT long: " + com.flipbookstudio.app.ai.ScenePrompts.build(beats[2], hero, beats[2].scene.text, false))
-        org.junit.Assume.assumeTrue(model != null && File(model, "unet.onnx").exists())
+        org.junit.Assume.assumeTrue(model != null && File(model, com.flipbookstudio.app.ai.LcmPipeline.UNET_FILE).exists())
         val dir = File(outDir, "ai").apply { deleteRecursively(); mkdirs() }
         val prompts = beats.map { com.flipbookstudio.app.ai.ScenePrompts.build(it, hero, it.scene.text, true) }
         val files = beats.indices.map { File(dir, "%03d.jpg".format(it + 1)) }

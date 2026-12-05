@@ -60,6 +60,9 @@ class AiScenes(private val ctx: Context, private val engine: AiEngine, private v
             }
             AiEngine.ON_PHONE -> {
                 if (!ImageModel.isReady(ctx)) throw IOException("Download the AI model first (AI settings)")
+                // the picture model needs the memory the voice model was using
+                com.flipbookstudio.app.TtsEngine.release()
+                System.gc()
                 val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
                 val lcm = LcmPipeline(ImageModel.dir(ctx), threads).also { pipeline = it; it.cancelled = cancelled }
                 try {

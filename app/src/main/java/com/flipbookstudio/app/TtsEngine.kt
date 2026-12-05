@@ -21,6 +21,12 @@ class Speech(val samples: FloatArray, val sampleRate: Int) {
 object TtsEngine {
     private var tts: OfflineTts? = null
 
+    /** Frees the voice model's memory (it is loaded again when needed). */
+    @Synchronized fun release() {
+        tts?.release()
+        tts = null
+    }
+
     @Synchronized
     private fun engine(ctx: Context): OfflineTts {
         tts?.let { return it }
