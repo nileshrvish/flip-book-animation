@@ -70,7 +70,7 @@ style words, so its pictures go through a style filter (chalk lines on a board, 
 on navy, flat vector shapes, paper layers with shadows, watercolor washes, comic ink and halftone,
 cel-shaded outlines, low-poly triangles, crisp pixels). Clay, bricks, felt and 3D-render styles are
 marked *best with online AI* when the on-phone painter is chosen.
-Sample of every style with the on-phone model: [preview/ai-art-styles.png](preview/ai-art-styles.png).
+Sample of every style with the on-phone model: [preview/ai-art-styles.jpg](preview/ai-art-styles.jpg).
 
 English sentences are used word for word in the picture descriptions. For Hindi-only scripts the
 descriptions come from the story planner (place, time, feeling, action, objects), and with **Both**
