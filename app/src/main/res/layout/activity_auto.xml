@@ -118,7 +118,7 @@
                         android:id="@+id/styleAi"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="🤖 AI scenes – a new anime picture painted for every sentence of your script" />
+                        android:text="🤖 AI scenes – a new picture painted for every sentence of your script, in the art style you choose" />
 
                     <RadioButton
                         android:id="@+id/stylePictures"
@@ -144,6 +144,18 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Art style"
+                        android:textStyle="bold" />
+
+                    <Spinner
+                        android:id="@+id/aiArtStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
 
                     <TextView
                         android:layout_width="match_parent"

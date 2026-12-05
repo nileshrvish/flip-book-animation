@@ -81,6 +81,8 @@ class AnimeRenderer(
     private val endTime: Double,
     /** When set, the user's pictures are shown instead of the drawn cartoon. */
     private val pictures: StoryPictures? = null,
+    /** Pictures move in small jumps (8 a second) with a little hand-made wobble, like stop motion. */
+    private val stopMotion: Boolean = false,
 ) {
     private val backdrop = Backdrop(lang)
     private val heroP = CharacterPainter(hero, seed)
@@ -160,7 +162,14 @@ class AnimeRenderer(
         if (b.emotion == Emotion.SCARED) { shx += (sin(clock * 37) * 2.5).toFloat() }
 
         if (pictures != null) {
-            drawPicture(canvas, idx, b, p, shx, shy)
+            var pp = p; var jx = shx; var jy = shy
+            if (stopMotion) {
+                val step = kotlin.math.floor(local * 8)
+                pp = (step / 8 / max(0.5, end - sc.pageStart)).coerceIn(0.0, 1.0)
+                val r = Random(step.toLong() * 31 + idx)
+                jx += r.nextFloat() * 6f - 3f; jy += r.nextFloat() * 6f - 3f
+            }
+            drawPicture(canvas, idx, b, pp, jx, jy)
             if (!indoor) weather(canvas, b.weather, clock)
             ambientFront(canvas, b, clock, indoor)
             emotionFx(canvas, b, local, clock, 1f, 540f, 540f, 980f)
@@ -671,6 +680,7 @@ class AnimePages(
     /** Same seed and gender = same characters, e.g. for the English and Hindi video of one story. */
     seed: Int, female: Boolean,
     pictures: StoryPictures? = null,
+    stopMotion: Boolean = false,
 ) {
     val count = max(1, ceil((VideoExporter.VOICE_DELAY_SEC + speech.durationSec + VideoExporter.VOICE_TAIL_SEC) * fps).toInt())
     private val lips = LipSync(speech)
@@ -683,7 +693,7 @@ class AnimePages(
 
     init {
         val hero = Look.hero(seed, female)
-        renderer = AnimeRenderer(lang, beats, hero, Look.friend(hero, seed), seed, speech.durationSec + VideoExporter.VOICE_TAIL_SEC, pictures)
+        renderer = AnimeRenderer(lang, beats, hero, Look.friend(hero, seed), seed, speech.durationSec + VideoExporter.VOICE_TAIL_SEC, pictures, stopMotion)
     }
 
     fun render(f: Int): Bitmap {

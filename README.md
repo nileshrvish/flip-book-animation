@@ -61,6 +61,17 @@ subtitles as the cartoon style. Two painters:
   about 1.2 GB instead of 6.7 GB. Needs a 64-bit phone with about 8 GB of memory; the voice model is freed
   while painting. Expect well under a minute per scene on a recent flagship (about 25 s on a 4-core desktop CPU).
 
+**20 art styles**: anime cinematic, pastel clay 3D, mythological comic book, minimal gold line art,
+toy bricks, chalkboard, cinematic 3D CGI, pixel art, premium flat vector, divine glowing line art,
+retro low-poly 3D, watercolor, 3D cartoon movie, silhouette, claymation, paper cutout, rotoscope,
+stop motion, puppet and 2D hand drawn. Clay, bricks, stop motion and puppet pictures move in small
+stop-motion jumps. Online services paint every style themselves. The small on-phone model ignores many
+style words, so its pictures go through a style filter (chalk lines on a board, gold or glowing lines
+on navy, flat vector shapes, paper layers with shadows, watercolor washes, comic ink and halftone,
+cel-shaded outlines, low-poly triangles, crisp pixels). Clay, bricks, felt and 3D-render styles are
+marked *best with online AI* when the on-phone painter is chosen.
+Sample of every style with the on-phone model: [preview/ai-art-styles.png](preview/ai-art-styles.png).
+
 English sentences are used word for word in the picture descriptions. For Hindi-only scripts the
 descriptions come from the story planner (place, time, feeling, action, objects), and with **Both**
 the Hindi video reuses the English video's pictures when the sentences line up.

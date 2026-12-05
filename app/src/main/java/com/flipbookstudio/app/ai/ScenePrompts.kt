@@ -11,15 +11,11 @@ import com.flipbookstudio.app.anime.TimeOfDay
 import com.flipbookstudio.app.anime.Weather
 
 /**
- * Turns each sentence of the story into a picture description for the AI: the same main
+ * Turns each sentence of the story into a picture description for the AI, in the chosen art style: the same main
  * character every time, what the sentence says (English scripts), and the place, time,
  * weather, feeling and action the story planner found (these also work for Hindi scripts).
  */
 object ScenePrompts {
-    const val STYLE = "anime key visual, 2d cel shading, clean lineart, vibrant colors, detailed anime background"
-    /** Shorter style words for the on-phone model, which reads only the first ~75 word pieces. */
-    const val SHORT_STYLE = "anime key visual, 2d cel shading, vibrant colors"
-
     private fun place(s: Setting) = when (s) {
         Setting.MEADOW -> "in a green meadow with flowers"
         Setting.STATION -> "on a railway station platform"
@@ -92,7 +88,7 @@ object ScenePrompts {
      * (or the English sentence of the same story), else null. [short] keeps the most important words
      * first for the on-phone model, which only reads about 75 words-pieces.
      */
-    fun build(beat: Beat, hero: Look, english: String?, short: Boolean): String {
+    fun build(beat: Beat, hero: Look, english: String?, short: Boolean, style: ArtStyle = ArtStyle.ANIME): String {
         val talkToViewer = english?.let { outro.containsMatchIn(it) } == true || outro.containsMatchIn(beat.scene.text)
         val sentence = english
             ?.replace(Regex("[\"“”‘’]"), "")
@@ -110,9 +106,9 @@ object ScenePrompts {
             .filter { it.isNotEmpty() }.joinToString(", ")
         val thing = beat.prop?.name?.takeIf { beat.action != Action.PHONE }?.let { "a $it" } ?: ""
         val parts = if (short)
-            listOf(SHORT_STYLE, sentence ?: "", where, who, thing, shot(beat.shot))
+            listOf(style.short, sentence ?: "", where, who, thing, shot(beat.shot))
         else
-            listOf(STYLE, "vertical 9:16 frame", shot(beat.shot), "scene: ${sentence ?: "a moment of the story"}",
+            listOf(style.prompt, "vertical 9:16 frame", shot(beat.shot), "scene: ${sentence ?: "a moment of the story"}",
                 "main character (keep exactly the same in every scene): $who", "setting: $where", thing,
                 "family-friendly, modest clothing, no text, no speech bubbles, no watermark")
         return parts.filter { it.isNotBlank() }.joinToString(", ")

@@ -47,6 +47,7 @@ class AutoActivity : AppCompatActivity() {
     private lateinit var hero: RadioGroup
     private lateinit var aiEngine: RadioGroup
     private lateinit var aiProvider: Spinner
+    private lateinit var aiArtStyle: Spinner
     private lateinit var aiKey: TextInputEditText
     private lateinit var aiModel: TextInputEditText
     private lateinit var aiUrl: TextInputEditText
@@ -118,6 +119,7 @@ class AutoActivity : AppCompatActivity() {
         hero = findViewById(R.id.hero)
         aiEngine = findViewById(R.id.aiEngine)
         aiProvider = findViewById(R.id.aiProvider)
+        aiArtStyle = findViewById(R.id.aiArtStyle)
         aiKey = findViewById(R.id.aiKey)
         aiModel = findViewById(R.id.aiModel)
         aiUrl = findViewById(R.id.aiUrl)
@@ -226,7 +228,8 @@ class AutoActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
         aiEngine.check(if (prefs.getString("aiEngine", "online") == "phone") R.id.aiPhone else R.id.aiOnline)
-        aiEngine.setOnCheckedChangeListener { _, _ -> showSections() }
+        showArtStyles(prefs.getString("aiArtStyle", "ANIME")!!)
+        aiEngine.setOnCheckedChangeListener { _, _ -> showArtStyles(artStyle().name); showSections() }
         findViewById<View>(R.id.aiModelButton).setOnClickListener { modelButton() }
         showModelState()
     }
@@ -251,8 +254,26 @@ class AutoActivity : AppCompatActivity() {
             .putString("aiModel_$p", aiModel.text.toString().trim())
             .putString("aiUrl", aiUrl.text.toString().trim())
             .putString("aiEngine", if (aiOnPhone()) "phone" else "online")
+            .putString("aiArtStyle", artStyle().name)
             .apply()
     }
+
+    /** The style list; with on-phone AI, styles it cannot paint well are marked. */
+    private fun showArtStyles(selected: String) {
+        val styles = com.flipbookstudio.app.ai.ArtStyle.values()
+        val phone = aiOnPhone()
+        aiArtStyle.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            styles.mapIndexed { i, it ->
+                "${i + 1}. ${it.label}" + when {
+                    phone && it.onlineBest -> " – best with online AI"
+                    it.stopMotion -> " – stop-motion movement"
+                    else -> ""
+                }
+            })
+        aiArtStyle.setSelection(styles.indexOfFirst { it.name == selected }.coerceAtLeast(0))
+    }
+
+    private fun artStyle() = com.flipbookstudio.app.ai.ArtStyle.values()[aiArtStyle.selectedItemPosition.coerceAtLeast(0)]
 
     private fun onlineSettings() = com.flipbookstudio.app.ai.OnlineSettings(
         shownProvider, aiKey.text.toString().trim(), aiModel.text.toString().trim(), aiUrl.text.toString().trim())
@@ -375,6 +396,7 @@ class AutoActivity : AppCompatActivity() {
         val pictures = if (usePictures()) pictureFiles() else null
         val ai = if (useAi()) (if (aiOnPhone()) com.flipbookstudio.app.ai.AiEngine.ON_PHONE else com.flipbookstudio.app.ai.AiEngine.ONLINE) else null
         val online = if (ai == com.flipbookstudio.app.ai.AiEngine.ONLINE) onlineSettings() else null
+        val art = artStyle()
         val englishSentences = jobs.firstOrNull { it.first == Lang.ENGLISH }?.let { AutoDirector.splitScript(it.second) }
         val seed = baseName.lowercase().hashCode()
         val female = when (hero.checkedRadioButtonId) {
@@ -430,7 +452,7 @@ class AutoActivity : AppCompatActivity() {
                             storyPictures = reuse ?: run {
                                 val english = if (lang == Lang.ENGLISH) scenes.map { it.text }
                                     else englishSentences?.takeIf { it.size == beats.size }
-                                val painter = com.flipbookstudio.app.ai.AiScenes(this, ai, online).also { aiScenes = it; it.cancelled = cancelled }
+                                val painter = com.flipbookstudio.app.ai.AiScenes(this, ai, online, art).also { aiScenes = it; it.cancelled = cancelled }
                                 try {
                                     painter.make(beats, com.flipbookstudio.app.anime.Look.hero(seed, female), english, seed,
                                         java.io.File(filesDir, "ai-scenes/${lang.code}")) { p, m -> report(m, voiceShare + (0.75f - voiceShare) * p) }
@@ -441,7 +463,8 @@ class AutoActivity : AppCompatActivity() {
                             aiPictures = storyPictures
                         }
                         val ap = com.flipbookstudio.app.anime.AnimePages(lang, beats, speech, fps, seed, female,
-                            storyPictures?.let { com.flipbookstudio.app.anime.StoryPictures(it) })
+                            storyPictures?.let { com.flipbookstudio.app.anime.StoryPictures(it) },
+                            stopMotion = ai != null && art.stopMotion)
                         pageCount = ap.count; renderPage = ap::render; releasePages = ap::release
                     } else {
                         val fp = AutoPages(lang, scenes, speech.durationSec, fps)

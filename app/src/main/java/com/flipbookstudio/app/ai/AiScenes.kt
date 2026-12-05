@@ -11,7 +11,10 @@ import java.io.IOException
 enum class AiEngine { ONLINE, ON_PHONE }
 
 /** Paints one AI picture per sentence of the story and saves them for the video. */
-class AiScenes(private val ctx: Context, private val engine: AiEngine, private val online: OnlineSettings?) {
+class AiScenes(
+    private val ctx: Context, private val engine: AiEngine, private val online: OnlineSettings?,
+    private val style: ArtStyle = ArtStyle.ANIME,
+) {
 
     class Cancelled : Exception("Cancelled")
 
@@ -36,11 +39,18 @@ class AiScenes(private val ctx: Context, private val engine: AiEngine, private v
     ): List<File> {
         outDir.deleteRecursively(); outDir.mkdirs()
         val short = engine == AiEngine.ON_PHONE
-        val prompts = beats.mapIndexed { i, b -> ScenePrompts.build(b, hero, english?.getOrNull(i), short) }
+        val prompts = beats.mapIndexed { i, b -> ScenePrompts.build(b, hero, english?.getOrNull(i), short, style) }
         val seeds = beats.indices.map { seed.toLong() * 1000 + it }
         val files = beats.indices.map { File(outDir, "%03d.jpg".format(it + 1)) }
         fun save(i: Int, b: Bitmap) {
             val cover = StoryPictures.cover(b, StoryPictures.W, StoryPictures.H)
+            // online services paint the style themselves; pixel art still gets crisp pixels
+            val filter = if (engine == AiEngine.ON_PHONE || style.filter == StyleFilter.PIXEL) style.filter else StyleFilter.NONE
+            if (filter != StyleFilter.NONE) {
+                val w = cover.width; val h = cover.height
+                val px = IntArray(w * h).also { cover.getPixels(it, 0, w, 0, 0, w, h) }
+                cover.setPixels(Stylize.apply(filter, px, w, h, seed + i), 0, w, 0, 0, w, h)
+            }
             files[i].outputStream().use { cover.compress(Bitmap.CompressFormat.JPEG, 92, it) }
             cover.recycle(); b.recycle()
         }
@@ -79,4 +89,5 @@ class AiScenes(private val ctx: Context, private val engine: AiEngine, private v
         onProgress(1f, "All scenes painted")
         return files
     }
+
 }
